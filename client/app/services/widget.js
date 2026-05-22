@@ -233,7 +233,11 @@ class Widget {
         if (mapping.type === Widget.MappingType.StaticValue) {
           result.setValue(mapping.value);
         } else {
-          result.fromUrlParams(queryParams);
+          // For WidgetLevel parameters, use unified resolver
+          // URL params > query default value
+          result.resolveValue({
+            urlParams: queryParams,
+          });
         }
         return result;
       }

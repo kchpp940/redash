@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { isEmpty, includes, compact, map, has, pick, keys, extend, every, get } from "lodash";
+import { isEmpty, includes, compact, map, has, pick, keys, extend, every, get, each, find } from "lodash";
 import notification from "@/services/notification";
 import location from "@/services/location";
 import url from "@/services/url";
@@ -7,6 +7,7 @@ import { Dashboard, collectDashboardFilters } from "@/services/dashboard";
 import { currentUser } from "@/services/auth";
 import recordEvent from "@/services/recordEvent";
 import { QueryResultError } from "@/services/query";
+import Widget from "@/services/widget";
 import AddWidgetDialog from "@/components/dashboards/AddWidgetDialog";
 import TextboxDialog from "@/components/dashboards/TextboxDialog";
 import PermissionsEditorDialog from "@/components/PermissionsEditorDialog";
@@ -37,10 +38,28 @@ function getAffectedWidgets(widgets, updatedParameters = []) {
 
 function useDashboard(dashboardData) {
   const [dashboard, setDashboard] = useState(dashboardData);
-  const [filters, setFilters] = useState([]);
+  const [filters, setFiltersState] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
   const [gridDisabled, setGridDisabled] = useState(false);
-  const globalParameters = useMemo(() => dashboard.getParametersDefs(), [dashboard]);
+
+  // Store current filter parameter values for the unified resolver
+  // Using state to ensure globalParameters recalculates when filters change
+  const [filterParamValues, setFilterParamValues] = useState({});
+
+  const setFilters = useCallback((newFilters) => {
+    // Update filter parameter values map when filters change
+    const newFilterParamValues = {};
+    each(newFilters, (filter) => {
+      newFilterParamValues[filter.name] = filter.current;
+    });
+    setFilterParamValues(newFilterParamValues);
+    setFiltersState(newFilters);
+  }, []);
+
+  const globalParameters = useMemo(
+    () => dashboard.getParametersDefs(filterParamValues),
+    [dashboard, filterParamValues]
+  );
   const canEditDashboard = !dashboard.is_archived && policy.canEdit(dashboard);
   const isDashboardOwnerOrAdmin = useMemo(
     () =>
@@ -101,7 +120,30 @@ function useDashboard(dashboardData) {
   }, [dashboard, updateDashboard]);
 
   const loadWidget = useCallback((widget, forceRefresh = false) => {
-    widget.getParametersDefs(); // Force widget to read parameters values from URL
+    // Widget.getParametersDefs() handles WidgetLevel and StaticValue parameters
+    // using the unified resolver internally
+    widget.getParametersDefs();
+
+    // For DashboardLevel parameters, sync values from dashboard's global parameters
+    // Pass current filter values to get the latest state
+    const dashboardGlobalParams = dashboardRef.current.getParametersDefs(
+      filterParamValues
+    );
+    const mappings = widget.getParameterMappings();
+
+    if (widget.getQuery()) {
+      const queryParams = widget.getQuery().getParametersDefs(false);
+      each(mappings, (mapping, paramName) => {
+        if (mapping.type === Widget.MappingType.DashboardLevel) {
+          const globalParam = find(dashboardGlobalParams, { name: mapping.mapTo });
+          const localParam = find(queryParams, { name: paramName });
+          if (globalParam && localParam) {
+            localParam.setValue(globalParam.value);
+          }
+        }
+      });
+    }
+
     setDashboard((currentDashboard) => extend({}, currentDashboard));
     return widget
       .load(forceRefresh)
@@ -113,7 +155,7 @@ function useDashboard(dashboardData) {
         return Promise.reject(error);
       })
       .finally(() => setDashboard((currentDashboard) => extend({}, currentDashboard)));
-  }, []);
+  }, [filterParamValues]);
 
   const refreshWidget = useCallback((widget) => loadWidget(widget, true), [loadWidget]);
 

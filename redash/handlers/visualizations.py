@@ -17,7 +17,6 @@ class VisualizationListResource(BaseResource):
         query = get_object_or_404(models.Query.get_by_id_and_org, kwargs.pop("query_id"), self.current_org)
         require_object_modify_permission(query, self.current_user)
 
-        kwargs = {k: kwargs[k] for k in ("type", "name", "description", "options") if k in kwargs}
         kwargs["query_rel"] = query
 
         vis = models.Visualization(**kwargs)
@@ -34,7 +33,8 @@ class VisualizationResource(BaseResource):
 
         kwargs = request.get_json(force=True)
 
-        kwargs = {k: kwargs[k] for k in ("type", "name", "description", "options") if k in kwargs}
+        kwargs.pop("id", None)
+        kwargs.pop("query_id", None)
 
         self.update_model(vis, kwargs)
         d = serialize_visualization(vis, with_query=False)

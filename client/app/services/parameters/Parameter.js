@@ -31,6 +31,51 @@ class Parameter {
     return param.setValue(value);
   }
 
+  /**
+   * Unified parameter value resolver.
+   * Priority: currentFilterValue > URL params > saved value > default value
+   * Only `undefined` means "no value", `null` and `[]` are valid values that should be preserved.
+   * @param {Object} options - Resolver options
+   * @param {*} options.currentFilterValue - Current dashboard filter state (highest priority)
+   * @param {Object} options.urlParams - URL query parameters
+   * @param {*} options.savedValue - Value saved in dashboard/query options
+   * @param {*} options.defaultValue - Default value from parameter definition
+   * @returns {Parameter} - Returns this parameter for chaining
+   */
+  resolveValue({ currentFilterValue, urlParams = {}, savedValue, defaultValue } = {}) {
+    const prefix = this.urlPrefix;
+    const key = `${prefix}${this.name}`;
+
+    // Priority 1: Current dashboard filter state (highest)
+    // Only skip if undefined (null and [] are valid values)
+    if (currentFilterValue !== undefined) {
+      this.setValue(currentFilterValue);
+      return this;
+    }
+
+    // Priority 2: URL params
+    if (has(urlParams, key)) {
+      this.fromUrlParams(urlParams);
+      return this;
+    }
+
+    // Priority 3: Saved value from dashboard/query options
+    // Only skip if undefined (null is a valid saved value)
+    if (savedValue !== undefined) {
+      this.setValue(savedValue);
+      return this;
+    }
+
+    // Priority 4: Default value from parameter definition (lowest)
+    if (defaultValue !== undefined) {
+      this.setValue(defaultValue);
+      return this;
+    }
+
+    // No value found, keep current value
+    return this;
+  }
+
   get isEmpty() {
     return isNull(this.normalizedValue);
   }

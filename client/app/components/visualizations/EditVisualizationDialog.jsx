@@ -140,9 +140,7 @@ function EditVisualizationDialog({ dialog, visualization, query, queryResult }) 
       options: visualizationOptions,
       query_id: query.id,
     });
-
-    const payload = pick(visualizationData, ["id", "type", "name", "description", "options", "query_id"]);
-    saveVisualization(payload).then((savedVisualization) => {
+    saveVisualization(visualizationData).then((savedVisualization) => {
       updateQueryVisualizations(query, savedVisualization);
       dialog.close(savedVisualization);
     });
