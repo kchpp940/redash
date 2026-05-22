@@ -2,11 +2,12 @@ import { isFunction, map, filter, extend, merge } from "lodash";
 import React from "react";
 import Tabs from "antd/lib/tabs";
 import { EditorPropTypes } from "@/visualizations/prop-types";
+import { mergeWithoutArrayMerge } from "@/lib/utils";
 
 export const UpdateOptionsStrategy = {
   replace: (existingOptions: any, newOptions: any) => merge({}, newOptions),
   shallowMerge: (existingOptions: any, newOptions: any) => extend({}, existingOptions, newOptions),
-  deepMerge: (existingOptions: any, newOptions: any) => merge({}, existingOptions, newOptions),
+  deepMerge: (existingOptions: any, newOptions: any) => mergeWithoutArrayMerge(existingOptions, newOptions),
 };
 
 /*

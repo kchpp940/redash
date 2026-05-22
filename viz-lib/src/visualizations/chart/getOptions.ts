@@ -1,4 +1,4 @@
-import { merge } from "lodash";
+import { mergeWithoutArrayMerge } from "@/lib/utils";
 import { visualizationsSettings } from "@/visualizations/visualizationsSettings";
 
 const DEFAULT_OPTIONS = {
@@ -34,7 +34,7 @@ const DEFAULT_OPTIONS = {
 };
 
 export default function getOptions(options: any) {
-  const result = merge(
+  const result = mergeWithoutArrayMerge(
     {},
     DEFAULT_OPTIONS,
     {
