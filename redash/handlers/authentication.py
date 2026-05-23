@@ -261,6 +261,12 @@ def null_value_config():
     }
 
 
+def boolean_values_config():
+    return {
+        "booleanValues": current_org.get_setting("boolean_values"),
+    }
+
+
 def client_config():
     if not current_user.is_api_user() and current_user.is_authenticated:
         client_config = {
@@ -297,6 +303,7 @@ def client_config():
     client_config.update(date_time_format_config())
     client_config.update(number_format_config())
     client_config.update(null_value_config())
+    client_config.update(boolean_values_config())
 
     return client_config
 

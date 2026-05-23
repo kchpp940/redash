@@ -28,6 +28,7 @@ TIME_FORMAT = os.environ.get("REDASH_TIME_FORMAT", "HH:mm")
 INTEGER_FORMAT = os.environ.get("REDASH_INTEGER_FORMAT", "0,0")
 FLOAT_FORMAT = os.environ.get("REDASH_FLOAT_FORMAT", "0,0.00")
 NULL_VALUE = os.environ.get("REDASH_NULL_VALUE", "null")
+BOOLEAN_VALUES = os.environ.get("REDASH_BOOLEAN_VALUES", "false,true").split(",")
 MULTI_BYTE_SEARCH_ENABLED = parse_boolean(os.environ.get("MULTI_BYTE_SEARCH_ENABLED", "false"))
 
 JWT_LOGIN_ENABLED = parse_boolean(os.environ.get("REDASH_JWT_LOGIN_ENABLED", "false"))
@@ -61,6 +62,7 @@ settings = {
     "integer_format": INTEGER_FORMAT,
     "float_format": FLOAT_FORMAT,
     "null_value": NULL_VALUE,
+    "boolean_values": BOOLEAN_VALUES,
     "multi_byte_search_enabled": MULTI_BYTE_SEARCH_ENABLED,
     "auth_jwt_login_enabled": JWT_LOGIN_ENABLED,
     "auth_jwt_auth_issuer": JWT_AUTH_ISSUER,

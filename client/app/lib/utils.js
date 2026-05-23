@@ -190,7 +190,22 @@ export function join(arr) {
   return arr.join(" / ");
 }
 
+function formatNestedValue(value) {
+  if (value !== null && typeof value === "object") {
+    try {
+      return JSON.stringify(value);
+    } catch (e) {
+      return String(value);
+    }
+  }
+  return value;
+}
+
 export function formatColumnValue(value, columnType = null) {
+  if (value === null || value === undefined) {
+    return clientConfig.nullValue || "";
+  }
+
   if (moment.isMoment(value)) {
     if (columnType === "date") {
       return formatDate(value);
@@ -199,7 +214,11 @@ export function formatColumnValue(value, columnType = null) {
   }
 
   if (typeof value === "boolean") {
-    return value.toString();
+    return value ? "true" : "false";
+  }
+
+  if (value !== null && typeof value === "object") {
+    return formatNestedValue(value);
   }
 
   return value;

@@ -104,7 +104,6 @@ export class Query {
         job: {
           error: `missing ${valuesWord} for ${missingParams.join(", ")} ${paramsWord}.`,
           status: 4,
-          error_type: "missing_parameter",
         },
       });
     }
@@ -141,7 +140,7 @@ export class Query {
   getQueryResultByText(maxAge, selectedQueryText) {
     const queryText = selectedQueryText || this.query;
     if (!queryText) {
-      return new QueryResultError("Can't execute empty query.", "empty_query");
+      return new QueryResultError("Can't execute empty query.");
     }
 
     const parameters = this.getParameters().getExecutionValues({ joinListValues: true });
@@ -342,9 +341,8 @@ class Parameters {
 }
 
 export class QueryResultError {
-  constructor(errorMessage, errorType = "unknown_error") {
+  constructor(errorMessage) {
     this.errorMessage = errorMessage;
-    this.errorType = errorType;
     this.updatedAt = moment.utc();
   }
 
@@ -354,10 +352,6 @@ export class QueryResultError {
 
   getError() {
     return this.errorMessage;
-  }
-
-  getErrorType() {
-    return this.errorType;
   }
 
   toPromise() {

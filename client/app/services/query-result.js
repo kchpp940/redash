@@ -55,7 +55,6 @@ export const ExecutionStatus = {
   DONE: "done",
   FAILED: "failed",
   LOADING_RESULT: "loading-result",
-  CANCELLED: "cancelled",
 };
 
 const statuses = {
@@ -63,39 +62,36 @@ const statuses = {
   2: ExecutionStatus.PROCESSING,
   3: ExecutionStatus.DONE,
   4: ExecutionStatus.FAILED,
-  5: ExecutionStatus.CANCELLED,
-  6: ExecutionStatus.WAITING,
-  7: ExecutionStatus.WAITING,
 };
 
 function handleErrorResponse(queryResult, error) {
-  queryResult.isLoadingResult = false;
-
-  const responseData = get(error, "response.data", {});
-  const httpStatus = get(error, "response.status");
-
-  if (responseData && responseData.job && responseData.job.status === 4) {
-    queryResult.update(responseData);
-    return;
-  }
-
-  if (responseData && responseData.message) {
-    queryResult.update({
-      job: {
-        error: responseData.message,
-        status: 4,
-        error_type: "http_error_" + (httpStatus || "unknown"),
-      },
-    });
-    return;
+  const status = get(error, "response.status");
+  switch (status) {
+    case 403:
+      queryResult.update(error.response.data);
+      return;
+    case 400:
+      if ("job" in error.response.data) {
+        queryResult.update(error.response.data);
+        return;
+      }
+      break;
+    case 404:
+      queryResult.update({
+        job: {
+          error: "cached query result unavailable, please execute again.",
+          status: 4,
+        },
+      });
+      return;
+    // no default
   }
 
   logger("Unknown error", error);
   queryResult.update({
     job: {
-      error: get(error, "message", "Unknown error occurred. Please try again later."),
+      error: get(error, "response.data.message", "Unknown error occurred. Please try again later."),
       status: 4,
-      error_type: "unknown_error",
     },
   });
 }
@@ -187,40 +183,15 @@ class QueryResult {
       });
 
       this.deferred.resolve(this);
-    } else if (this.job && this.job.status !== undefined && this.job.status !== null) {
-      if (this.job.status === 3) {
-        this.deferred.onStatusChange(ExecutionStatus.DONE);
-        this.status = ExecutionStatus.DONE;
-      } else if (this.job.status === 2) {
-        this.deferred.onStatusChange(ExecutionStatus.PROCESSING);
-        this.status = ExecutionStatus.PROCESSING;
-      } else if (this.job.status === 4) {
-        this.status = ExecutionStatus.FAILED;
-        this.deferred.reject(new QueryResultError(this.job.error, this.job.error_type));
-      } else if (this.job.status === 5) {
-        this.status = ExecutionStatus.CANCELLED;
-        this.deferred.reject(new QueryResultError(this.job.error || "Query cancelled.", this.job.error_type || "cancelled"));
-      } else if (this.job.status === 1 || this.job.status === 6 || this.job.status === 7) {
-        this.status = ExecutionStatus.WAITING;
-        this.deferred.onStatusChange(ExecutionStatus.WAITING);
-      } else {
-        this.status = ExecutionStatus.FAILED;
-        this.deferred.reject(
-          new QueryResultError(this.job.error || "Unknown query result status.", this.job.error_type || "unknown_status")
-        );
-      }
+    } else if (this.job.status === 3 || this.job.status === 2) {
+      this.deferred.onStatusChange(ExecutionStatus.PROCESSING);
+      this.status = "processing";
+    } else if (this.job.status === 4) {
+      this.status = statuses[this.job.status];
+      this.deferred.reject(new QueryResultError(this.job.error));
     } else {
-      // Response without `query_result` or `job` – assume a failure state
-      // so the caller can stop waiting and display an error instead of hanging.
-      this.status = ExecutionStatus.FAILED;
-      if (!this.job) {
-        this.job = {};
-      }
-      if (!this.job.error) {
-        this.job.error = "Unknown error occurred. Please try again later.";
-      }
-      this.job.status = 4;
-      this.deferred.reject(new QueryResultError(this.job.error, this.job.error_type || "unknown_error"));
+      this.deferred.onStatusChange(undefined);
+      this.status = undefined;
     }
   }
 
@@ -419,7 +390,6 @@ class QueryResult {
             job: {
               error: "failed communicating with server. Please check your Internet connection and try again.",
               status: 4,
-              error_type: "connection_error",
             },
           });
           this.isLoadingResult = false;
@@ -469,7 +439,6 @@ class QueryResult {
           job: {
             error: "failed communicating with server. Please check your Internet connection and try again.",
             status: 4,
-            error_type: "connection_error",
           },
         });
       });

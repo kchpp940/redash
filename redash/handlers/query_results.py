@@ -37,57 +37,22 @@ from redash.utils import (
 )
 
 
-def error_response(message, http_status=400, error_type="query_error"):
-    return {
-        "job": {
-            "status": 4,
-            "error": message,
-            "error_type": error_type,
-        }
-    }, http_status
+def error_response(message, http_status=400):
+    return {"job": {"status": 4, "error": message}}, http_status
 
 
 error_messages = {
     "unsafe_when_shared": error_response(
         "This query contains potentially unsafe parameters and cannot be executed on a shared dashboard or an embedded visualization.",
         403,
-        "unsafe_parameters",
     ),
     "unsafe_on_view_only": error_response(
         "This query contains potentially unsafe parameters and cannot be executed with read-only access to this data source.",
         403,
-        "unsafe_parameters",
     ),
-    "no_permission": error_response(
-        "You do not have permission to run queries with this data source.",
-        403,
-        "permission_denied",
-    ),
-    "select_data_source": error_response(
-        "Please select data source to run this query.",
-        401,
-        "missing_data_source",
-    ),
-    "no_data_source": error_response(
-        "Target data source not available.",
-        401,
-        "missing_data_source",
-    ),
-    "cached_result_unavailable": error_response(
-        "Cached query result unavailable, please execute again.",
-        404,
-        "cache_miss",
-    ),
-    "invalid_api_key": error_response(
-        "Invalid or expired API key.",
-        403,
-        "invalid_api_key",
-    ),
-    "missing_parameter": error_response(
-        "Missing parameter value.",
-        400,
-        "missing_parameter",
-    ),
+    "no_permission": error_response("You do not have permission to run queries with this data source.", 403),
+    "select_data_source": error_response("Please select data source to run this query.", 401),
+    "no_data_source": error_response("Target data source not available.", 401),
 }
 
 
@@ -101,21 +66,17 @@ def run_query(query, parameters, data_source, query_id, should_apply_auto_limit,
         else:
             message = "{} is paused. Please try later.".format(data_source.name)
 
-        return error_response(message, 400, "data_source_paused")
+        return error_response(message)
 
     try:
         query.apply(parameters)
     except (InvalidParameterError, QueryDetachedFromDataSourceError) as e:
-        return error_response(str(e), 400, "invalid_parameter")
+        abort(400, message=str(e))
 
     query_text = data_source.query_runner.apply_auto_limit(query.text, should_apply_auto_limit)
 
     if query.missing_params:
-        return error_response(
-            "Missing parameter value for: {}".format(", ".join(query.missing_params)),
-            400,
-            "missing_parameter",
-        )
+        return error_response("Missing parameter value for: {}".format(", ".join(query.missing_params)))
 
     if max_age == 0:
         query_result = None
@@ -364,7 +325,7 @@ class QueryResultResource(BaseResource):
 
             if query is not None and query_result is not None and self.current_user.is_api_user():
                 if query.query_hash != query_result.query_hash:
-                    return error_messages["cached_result_unavailable"]
+                    abort(404, message="No cached result found for this query.")
 
         if query_result:
             require_access(query_result.data_source, self.current_user, view_only)
@@ -411,7 +372,7 @@ class QueryResultResource(BaseResource):
             return response
 
         else:
-            return error_messages["cached_result_unavailable"]
+            abort(404, message="No cached result found for this query.")
 
     @staticmethod
     def make_json_response(query_result):
