@@ -3,7 +3,22 @@ import moment from "moment";
 import { axios } from "@/services/axios";
 import { QueryResultError } from "@/services/query";
 import { Auth } from "@/services/auth";
-import { isString, uniqBy, each, isNumber, includes, extend, forOwn, get } from "lodash";
+import { uniqBy, each, includes, extend, forOwn, get } from "lodash";
+import {
+  inferColumnType as _inferColumnType,
+  isDateTimeValue,
+  isDateValue,
+  isNumberValue as _isNumberValue,
+  isIntegerValue as _isIntegerValue,
+  inferValueType as _inferValueType,
+} from "@/lib/columnType";
+
+export const isDateTime = isDateTimeValue;
+export const isDate = isDateValue;
+export const isNumberValue = _isNumberValue;
+export const isIntegerValue = _isIntegerValue;
+export const inferValueType = _inferValueType;
+export const inferColumnType = _inferColumnType;
 
 const logger = debug("redash:services:QueryResult");
 const filterTypes = ["filter", "multi-filter", "multiFilter"];
@@ -113,10 +128,6 @@ export function fetchDataFromJob(jobId, interval = 1000) {
   });
 }
 
-export function isDateTime(v) {
-  return isString(v) && moment(v, moment.ISO_8601, true).isValid() && /^\d{4}-\d{2}-\d{2}T/.test(v);
-}
-
 class QueryResult {
   constructor(props) {
     this.deferred = defer();
@@ -142,33 +153,44 @@ class QueryResult {
       this.deferred.onStatusChange(ExecutionStatus.DONE);
 
       const columnTypes = {};
+      const columnValues = {};
 
-      // TODO: we should stop manipulating incoming data, and switch to relaying
-      // on the column type set by the backend. This logic is prone to errors,
-      // and better be removed. Kept for now, for backward compatability.
       each(this.query_result.data.rows, (row) => {
         forOwn(row, (v, k) => {
-          let newType = null;
-          if (isNumber(v)) {
-            newType = "float";
-          } else if (isDateTime(v)) {
-            row[k] = moment.utc(v);
-            newType = "datetime";
-          } else if (isString(v) && v.match(/^\d{4}-\d{2}-\d{2}$/)) {
-            row[k] = moment.utc(v);
-            newType = "date";
-          } else if (typeof v === "object" && v !== null) {
-            row[k] = JSON.stringify(v);
-          } else {
-            newType = "string";
+          if (!columnValues[k]) {
+            columnValues[k] = [];
           }
+          columnValues[k].push(v);
+        });
+      });
 
-          if (newType !== null) {
-            if (columnTypes[k] !== undefined && columnTypes[k] !== newType) {
-              columnTypes[k] = "string";
+      forOwn(columnValues, (values, k) => {
+        columnTypes[k] = inferColumnType(values);
+      });
+
+      each(this.query_result.data.rows, (row) => {
+        forOwn(row, (v, k) => {
+          const type = columnTypes[k];
+          if (v === null || v === undefined) {
+            return;
+          }
+          if (type === "datetime") {
+            const m = moment.utc(v, moment.ISO_8601, true);
+            if (m.isValid()) {
+              row[k] = m;
             } else {
-              columnTypes[k] = newType;
+              const m2 = moment.utc(v, ["YYYY-MM-DD HH:mm:ss", "YYYY-MM-DDTHH:mm:ss.SSS"], true);
+              if (m2.isValid()) {
+                row[k] = m2;
+              }
             }
+          } else if (type === "date") {
+            const m = moment.utc(v, "YYYY-MM-DD", true);
+            if (m.isValid()) {
+              row[k] = m;
+            }
+          } else if (type === "object") {
+            row[k] = JSON.stringify(v);
           }
         });
       });

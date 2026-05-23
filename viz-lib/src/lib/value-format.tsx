@@ -2,8 +2,9 @@ import React from "react";
 import ReactDOMServer from "react-dom/server";
 import moment from "moment/moment";
 import numeral from "numeral";
-import { isString, isArray, isUndefined, isFinite, isNil, toString } from "lodash";
+import { isString, isArray, isUndefined, isNil, toString } from "lodash";
 import { visualizationsSettings } from "@/visualizations/visualizationsSettings";
+import { isNumberValue, isNullValue } from "@/lib/columnType";
 
 
 numeral.options.scalePercentBy100 = false;
@@ -44,7 +45,7 @@ function toMoment(value: any) {
   if (moment.isMoment(value)) {
     return value;
   }
-  if (isFinite(value)) {
+  if (isNumberValue(value) && !isNullValue(value)) {
     return moment(value);
   }
   // same as default `moment(value)`, but avoid fallback to `new Date()`

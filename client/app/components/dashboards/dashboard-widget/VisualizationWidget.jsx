@@ -250,18 +250,6 @@ class VisualizationWidget extends React.Component {
     onLoad();
   }
 
-  componentDidUpdate(prevProps) {
-    const { widget, filters } = this.props;
-    if (prevProps.widget !== widget) {
-      this.setState({
-        localParameters: widget.getLocalParameters(),
-        localFilters: filters,
-      });
-    } else if (prevProps.filters !== filters) {
-      this.setState({ localFilters: filters });
-    }
-  }
-
   onLocalFiltersChange = localFilters => {
     this.setState({ localFilters });
   };

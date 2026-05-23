@@ -187,7 +187,7 @@ Dashboard.prototype.canEdit = function canEdit() {
   return policy.canEdit(this);
 };
 
-Dashboard.prototype.getParametersDefs = function getParametersDefs(currentFilterValues = {}) {
+Dashboard.prototype.getParametersDefs = function getParametersDefs() {
   const globalParams = {};
   const queryParams = location.search;
   _.each(this.widgets, (widget) => {
@@ -213,25 +213,16 @@ Dashboard.prototype.getParametersDefs = function getParametersDefs(currentFilter
         });
     }
   });
-
-  // Build saved dashboard parameters map
-  const savedParamValues = {};
-  if (this.options && this.options.parameters) {
-    _.each(this.options.parameters, (param) => {
-      savedParamValues[param.name] = param.value;
-    });
-  }
-
-  // Use unified resolver: currentFilter > URL params > saved value > default value
-  _.each(globalParams, (param) => {
-    param.resolveValue({
-      currentFilterValue: currentFilterValues[param.name],
-      urlParams: queryParams,
-      savedValue: savedParamValues[param.name],
-    });
-  });
-
-  const resultingGlobalParams = _.values(globalParams);
+  const mergedValues = {
+    ..._.mapValues(globalParams, (p) => p.value),
+    ...Object.fromEntries((this.options.parameters || []).map((param) => [param.name, param.value])),
+  };
+  const resultingGlobalParams = _.values(
+    _.each(globalParams, (param) => {
+      param.setValue(mergedValues[param.name]); // apply merged value
+      param.fromUrlParams(queryParams); // allow param-specific parsing logic
+    })
+  );
 
   // order dashboard params using paramOrder
   return _.sortBy(resultingGlobalParams, (param) =>

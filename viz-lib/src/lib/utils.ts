@@ -1,5 +1,6 @@
 import moment from "moment";
 import { visualizationsSettings } from "@/visualizations/visualizationsSettings";
+import { ColumnType } from "@/lib/columnType";
 
 function formatDateTime(value: any) {
   if (!value) {
@@ -29,7 +30,7 @@ function formatDate(value: any) {
 
 export function formatColumnValue(value: any, columnType = null) {
   if (moment.isMoment(value)) {
-    if (columnType === "date") {
+    if (columnType === ColumnType.DATE || columnType === "date") {
       return formatDate(value);
     }
     return formatDateTime(value);

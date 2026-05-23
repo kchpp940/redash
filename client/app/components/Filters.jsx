@@ -33,11 +33,6 @@ function createFilterChangeHandler(filters, onChange) {
     if (filter.multiple && includes(values, NONE_VALUES)) {
       values = [];
     }
-
-    if (filter.multiple && isEmpty(values)) {
-      values = null;
-    }
-
     filters = map(filters, f => (f.name === filter.name ? { ...filter, current: values } : f));
     onChange(filters);
   };
@@ -105,9 +100,7 @@ function Filters({ filters, onChange }) {
                             key: `${indexOf(filter.values, value)}`,
                             label: formatColumnValue(value),
                           }))
-                        : filter.current !== null && filter.current !== undefined
-                          ? { key: `${indexOf(filter.values, filter.current)}`, label: formatColumnValue(filter.current) }
-                          : undefined
+                        : { key: `${indexOf(filter.values, filter.current)}`, label: formatColumnValue(filter.current) }
                     }
                     allowClear={filter.multiple}
                     optionFilterProp="children"

@@ -117,6 +117,7 @@
     ],
     "moduleNameMapper": {
       "^@/(.*)": "<rootDir>/$1",
+      "^@/lib/columnType$": "<rootDir>/../client/app/lib/columnType.js",
       "\\.(css|less)$": "identity-obj-proxy"
     }
   },

@@ -1,5 +1,6 @@
 import _ from "lodash";
 import { visualizationsSettings } from "@/visualizations/visualizationsSettings";
+import { ColumnType } from "@/lib/columnType";
 
 const filterTypes = ["filter", "multi-filter", "multiFilter"];
 
@@ -25,12 +26,23 @@ export function getColumnNameWithoutType(column: any) {
   return parts[0];
 }
 
+const NUMERIC_TYPES = [ColumnType.INTEGER, ColumnType.NUMBER, "integer", "float"];
+const DATE_TYPES = [ColumnType.DATE, ColumnType.DATETIME, "date", "datetime"];
+const BOOLEAN_TYPES = [ColumnType.BOOLEAN, "boolean"];
+
 export function getColumnContentAlignment(type: any) {
-  return ["integer", "float", "boolean", "date", "datetime"].indexOf(type) >= 0 ? "right" : "left";
+  return NUMERIC_TYPES.indexOf(type) >= 0 || DATE_TYPES.indexOf(type) >= 0 || BOOLEAN_TYPES.indexOf(type) >= 0
+    ? "right"
+    : "left";
 }
 
 export function getDefaultColumnsOptions(columns: any, extraFields = {}) {
-  const displayAs = {
+  const displayAs: { [key: string]: string } = {
+    [ColumnType.INTEGER]: "number",
+    [ColumnType.NUMBER]: "number",
+    [ColumnType.BOOLEAN]: "boolean",
+    [ColumnType.DATE]: "datetime",
+    [ColumnType.DATETIME]: "datetime",
     integer: "number",
     float: "number",
     boolean: "boolean",
@@ -39,7 +51,6 @@ export function getDefaultColumnsOptions(columns: any, extraFields = {}) {
   };
 
   const defaultFields = {
-    // `string` cell options
     allowHTML: false,
     highlightLinks: false,
   };
@@ -47,7 +58,6 @@ export function getDefaultColumnsOptions(columns: any, extraFields = {}) {
   return _.map(columns, (col, index) => ({
     name: col.name,
     type: col.type,
-    // @ts-expect-error ts-migrate(7053) FIXME: Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
     displayAs: displayAs[col.type] || "string",
     visible: true,
     order: 100000 + index,
@@ -63,24 +73,24 @@ export function getDefaultFormatOptions(column: any) {
   const dateTimeFormat = {
     date: visualizationsSettings.dateFormat || "DD/MM/YYYY",
     datetime: visualizationsSettings.dateTimeFormat || "DD/MM/YYYY HH:mm",
+    [ColumnType.DATE]: visualizationsSettings.dateFormat || "DD/MM/YYYY",
+    [ColumnType.DATETIME]: visualizationsSettings.dateTimeFormat || "DD/MM/YYYY HH:mm",
   };
   const numberFormat = {
     integer: visualizationsSettings.integerFormat || "0,0",
     float: visualizationsSettings.floatFormat || "0,0.00",
+    [ColumnType.INTEGER]: visualizationsSettings.integerFormat || "0,0",
+    [ColumnType.NUMBER]: visualizationsSettings.floatFormat || "0,0.00",
   };
   return {
-    // @ts-expect-error ts-migrate(7053) FIXME: Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
     dateTimeFormat: dateTimeFormat[column.type],
-    // @ts-expect-error ts-migrate(7053) FIXME: Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
     numberFormat: numberFormat[column.type],
     nullValue: visualizationsSettings.nullValue,
     booleanValues: visualizationsSettings.booleanValues || ["false", "true"],
-    // `image` cell options
     imageUrlTemplate: "{{ @ }}",
     imageTitleTemplate: "{{ @ }}",
     imageWidth: "",
     imageHeight: "",
-    // `link` cell options
     linkUrlTemplate: "{{ @ }}",
     linkTextTemplate: "{{ @ }}",
     linkTitleTemplate: "{{ @ }}",
@@ -92,15 +102,9 @@ export function wereColumnsReordered(queryColumns: any, visualizationColumns: an
   queryColumns = _.map(queryColumns, col => col.name);
   visualizationColumns = _.map(visualizationColumns, col => col.name);
 
-  // Some columns may be removed - so skip them (but keep original order)
   visualizationColumns = _.filter(visualizationColumns, col => _.includes(queryColumns, col));
-  // Pick query columns that were previously saved with viz (but keep order too)
   queryColumns = _.filter(queryColumns, col => _.includes(visualizationColumns, col));
 
-  // Both array now have the same size as they both contains only common columns
-  // (in fact, it was an intersection, that kept order of items on both arrays).
-  // Now check for equality item-by-item; if common columns are in the same order -
-  // they were not reordered in editor
   for (let i = 0; i < queryColumns.length; i += 1) {
     if (visualizationColumns[i] !== queryColumns[i]) {
       return true;

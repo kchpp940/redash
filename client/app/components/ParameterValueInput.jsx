@@ -97,15 +97,8 @@ class ParameterValueInput extends React.Component {
     const { enumOptions, parameter } = this.props;
     const { value } = this.state;
     const enumOptionsArray = enumOptions.split("\n").filter((v) => v !== "");
-    const normalize = (val) => {
-      if (parameter.multiValuesOptions) {
-        if (val === null || val === undefined) {
-          return [];
-        }
-        return Array.isArray(val) ? val : [val];
-      }
-      return val;
-    };
+    // Antd Select doesn't handle null in multiple mode
+    const normalize = (val) => (parameter.multiValuesOptions && val === null ? [] : val);
 
     return (
       <SelectWithVirtualScroll
@@ -125,22 +118,12 @@ class ParameterValueInput extends React.Component {
   renderQueryBasedInput() {
     const { queryId, parameter } = this.props;
     const { value } = this.state;
-    const normalize = (val) => {
-      if (parameter.multiValuesOptions) {
-        if (val === null || val === undefined) {
-          return [];
-        }
-        return Array.isArray(val) ? val : [val];
-      }
-      return val;
-    };
-
     return (
       <QueryBasedParameterInput
         className={this.props.className}
         mode={parameter.multiValuesOptions ? "multiple" : "default"}
         parameter={parameter}
-        value={normalize(value)}
+        value={value}
         queryId={queryId}
         onSelect={this.onSelect}
         style={{ minWidth: 60 }}

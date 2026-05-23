@@ -150,18 +150,13 @@ class DateRangeParameter extends Parameter {
     }
 
     if (isObject(value) && !isArray(value)) {
-      if (value.start && value.end) {
-        value = [value.start, value.end];
-      } else {
-        return null;
-      }
+      value = [value.start, value.end];
     }
 
     if (isArray(value) && value.length === 2) {
-      const start = moment(value[0]);
-      const end = moment(value[1]);
-      if (start.isValid() && end.isValid()) {
-        return [start, end];
+      value = [moment(value[0]), moment(value[1])];
+      if (value[0].isValid() && value[1].isValid()) {
+        return value;
       }
     }
     return null;
@@ -177,7 +172,7 @@ class DateRangeParameter extends Parameter {
         end: normalizedValue[1].format(DATETIME_FORMATS[this.type]),
       };
     } else {
-      this.value = null;
+      this.value = normalizedValue;
     }
     this.$$value = normalizedValue;
 
@@ -192,15 +187,7 @@ class DateRangeParameter extends Parameter {
       const [start, end] = this.normalizedValue.value().map(format);
       return { start, end };
     }
-    if (isObject(this.value) && this.value.start && this.value.end) {
-      return this.value;
-    }
-    return null;
-  }
-
-  isEmptyValue(value) {
-    const normalized = this.normalizeValue(value);
-    return normalized === null || (isArray(normalized) && (normalized[0] === null || normalized[1] === null));
+    return this.value;
   }
 
   toUrlParams() {
