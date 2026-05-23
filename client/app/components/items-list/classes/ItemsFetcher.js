@@ -29,11 +29,12 @@ class ItemsFetcher {
 export class PlainListFetcher extends ItemsFetcher {
   _allItems = [];
 
-  _getRequest({ searchTerm, selectedTags }, context) {
+  _getRequest({ searchTerm, selectedTags, customParams }, context) {
     return this._originalGetRequest(
       {
         q: isString(searchTerm) && searchTerm !== "" ? searchTerm : undefined,
         tags: selectedTags,
+        ...customParams,
       },
       context
     );
@@ -70,7 +71,7 @@ export class PlainListFetcher extends ItemsFetcher {
 // For endpoints that support server-side pagination (return object with
 // items for current page and total items count)
 export class PaginatedListFetcher extends ItemsFetcher {
-  _getRequest({ paginator, sorter, searchTerm, selectedTags }, context) {
+  _getRequest({ paginator, sorter, searchTerm, selectedTags, customParams }, context) {
     return this._originalGetRequest(
       {
         page: paginator.page,
@@ -78,6 +79,7 @@ export class PaginatedListFetcher extends ItemsFetcher {
         order: sorter.compiled,
         q: isString(searchTerm) && searchTerm !== "" ? searchTerm : undefined,
         tags: selectedTags,
+        ...customParams,
       },
       context
     );

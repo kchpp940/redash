@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import cx from "classnames";
 
 import routeWithUserSession from "@/components/ApplicationArea/routeWithUserSession";
@@ -8,6 +8,8 @@ import Paginator from "@/components/Paginator";
 import DynamicComponent from "@/components/DynamicComponent";
 import { QueryTagsControl } from "@/components/tags-control/TagsControl";
 import SchedulePhrase from "@/components/queries/SchedulePhrase";
+import UsageInsights from "@/components/UsageInsights";
+import UsageInsightsFilter from "@/components/UsageInsightsFilter";
 
 import { wrap as itemsList, ControllerType } from "@/components/items-list/ItemsList";
 import useItemsListExtraActions from "@/components/items-list/hooks/useItemsListExtraActions";
@@ -85,6 +87,26 @@ const listColumns = [
     field: "schedule",
     width: "1%",
   }),
+  Columns.custom(
+    (text, item) => (
+      <UsageInsights
+        retrievedAt={item.retrieved_at}
+        lastViewedAt={item.last_viewed_at}
+        isFavorite={item.is_favorite}
+        favoritesCount={item.favorites_count}
+        schedule={item.schedule}
+        isDraft={item.is_draft}
+        isArchived={item.is_archived}
+        dashboardCount={item.dashboard_count}
+        scheduleFailures={item.schedule_failures}
+        lastFailureAt={item.last_failure_at}
+      />
+    ),
+    {
+      title: "Usage Insights",
+      width: "1%",
+    }
+  ),
 ];
 
 function QueriesListExtraActions(props) {
@@ -94,6 +116,8 @@ function QueriesListExtraActions(props) {
 function QueriesList({ controller }) {
   const controllerRef = useRef();
   controllerRef.current = controller;
+  const [insightsFilters, setInsightsFilters] = useState({});
+  const localInsightsFiltersRef = QueriesListPage.getInsightsFiltersRef();
 
   const updateSearch = useCallback(
     (searchTemm) => {
@@ -101,6 +125,21 @@ function QueriesList({ controller }) {
     },
     [controller]
   );
+
+  const handleInsightsFilterChange = useCallback(
+    (newFilters) => {
+      setInsightsFilters(newFilters);
+      localInsightsFiltersRef.current = newFilters;
+      controller.update();
+    },
+    [controller, localInsightsFiltersRef]
+  );
+
+  const handleInsightsFilterReset = useCallback(() => {
+    setInsightsFilters({});
+    localInsightsFiltersRef.current = {};
+    controller.update();
+  }, [controller, localInsightsFiltersRef]);
 
   useEffect(() => {
     const unlistenLocationChanges = location.listen((unused, action) => {
@@ -166,6 +205,15 @@ function QueriesList({ controller }) {
                 <div className={cx({ "m-b-10": areExtraActionsAvailable })}>
                   <ExtraActionsComponent selectedItems={selectedItems} />
                 </div>
+                <UsageInsightsFilter
+                  filters={insightsFilters}
+                  onChange={handleInsightsFilterChange}
+                  onReset={handleInsightsFilterReset}
+                  showScheduleFilter
+                  showFailureFilter
+                  showFavoritesFilter
+                  showDashboardCountFilter
+                />
                 <div className="bg-white tiled table-responsive">
                   <ItemsTable
                     items={controller.pageItems}
@@ -198,17 +246,24 @@ QueriesList.propTypes = {
   controller: ControllerType.isRequired,
 };
 
+let insightsFiltersRef = null;
+
 const QueriesListPage = itemsList(
   QueriesList,
   () =>
     new ResourceItemsSource({
       getResource({ params: { currentPage } }) {
-        return {
+        const resourceMap = {
           all: Query.query.bind(Query),
           my: Query.myQueries.bind(Query),
           favorites: Query.favorites.bind(Query),
           archive: Query.archive.bind(Query),
-        }[currentPage];
+        };
+        return (params) => {
+          const filters = insightsFiltersRef?.current || {};
+          const finalParams = { ...params, ...filters };
+          return resourceMap[currentPage](finalParams);
+        };
       },
       getItemProcessor() {
         return (item) => new Query(item);
@@ -216,6 +271,13 @@ const QueriesListPage = itemsList(
     }),
   ({ ...props }) => new UrlStateStorage({ orderByField: props.orderByField ?? "created_at", orderByReverse: true })
 );
+
+QueriesListPage.getInsightsFiltersRef = () => {
+  if (!insightsFiltersRef) {
+    insightsFiltersRef = { current: {} };
+  }
+  return insightsFiltersRef;
+};
 
 routes.register(
   "Queries.List",

@@ -4,7 +4,6 @@ import PropTypes from "prop-types";
 import Modal from "antd/lib/modal";
 import Select from "antd/lib/select";
 import Input from "antd/lib/input";
-import Alert from "antd/lib/alert";
 import { wrap as wrapDialog, DialogPropType } from "@/components/DialogWrapper";
 import Filters, { filterData } from "@/components/Filters";
 import notification from "@/services/notification";
@@ -17,8 +16,6 @@ import {
   getDefaultVisualization,
   newVisualization,
   VisualizationType,
-  validateChartConfig,
-  shouldValidateChart,
 } from "@redash/viz/lib";
 import { Renderer, Editor } from "@/components/visualizations/visualizationComponents";
 
@@ -51,24 +48,6 @@ function saveVisualization(visualization) {
       notification.error("Visualization could not be saved");
       return Promise.reject(error);
     });
-}
-
-function isChartType(type) {
-  return type === "CHART";
-}
-
-function isBlockingChartConfig(type, options, data) {
-  if (!isChartType(type)) {
-    return { hasBlockingErrors: false, issues: [] };
-  }
-  if (!shouldValidateChart(options)) {
-    return { hasBlockingErrors: false, issues: [] };
-  }
-  try {
-    return validateChartConfig(options, data);
-  } catch (e) {
-    return { hasBlockingErrors: false, issues: [] };
-  }
 }
 
 function confirmDialogClose(isDirty) {
@@ -149,30 +128,7 @@ function EditVisualizationDialog({ dialog, visualization, query, queryResult }) 
     setOptions(config.getOptions(newOptions, data));
   }
 
-  const chartValidation = useMemo(() => isBlockingChartConfig(type, options, data), [type, options, data]);
-  const hasBlockingErrors = chartValidation && chartValidation.hasBlockingErrors;
-
   function save() {
-    if (hasBlockingErrors) {
-      Modal.warning({
-        title: "Cannot save visualization",
-        content: (
-          <div>
-            <div>
-              The chart configuration has errors that must be fixed before saving:
-            </div>
-            <ul style={{ marginTop: 8, paddingLeft: 20 }}>
-              {chartValidation.issues
-                .filter((issue) => issue.level === "error")
-                .map((issue, i) => (
-                  <li key={i}>{issue.reason}</li>
-                ))}
-            </ul>
-          </div>
-        ),
-      });
-      return;
-    }
     setSaveInProgress(true);
     let visualizationOptions = options;
     if (type === "TABLE") {
@@ -214,36 +170,13 @@ function EditVisualizationDialog({ dialog, visualization, query, queryResult }) 
       okText="Save"
       okButtonProps={{
         loading: saveInProgress,
-        disabled: saveInProgress || hasBlockingErrors,
+        disabled: saveInProgress,
       }}
       onOk={save}
       onCancel={dismiss}
       wrapProps={{ "data-test": "EditVisualizationDialog" }}
     >
       <div className="edit-visualization-dialog">
-        {hasBlockingErrors && (
-          <Alert
-            type="error"
-            showIcon
-            message="Chart configuration has errors"
-            description={
-              <div>
-                <div>
-                  Fix the following issues before saving:
-                </div>
-                <ul style={{ marginTop: 4, paddingLeft: 20, marginBottom: 0 }}>
-                  {chartValidation.issues
-                    .filter((issue) => issue.level === "error")
-                    .map((issue, i) => (
-                      <li key={i}>{issue.reason}</li>
-                    ))}
-                </ul>
-              </div>
-            }
-            style={{ marginBottom: 12 }}
-            data-test="EditVisualizationDialog.BlockingErrors"
-          />
-        )}
         <div className="visualization-settings">
           <div className="m-b-15">
             <label htmlFor={vizTypeId}>Visualization Type</label>

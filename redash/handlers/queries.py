@@ -3,6 +3,7 @@ from flask import jsonify, request, url_for
 from flask_login import login_required
 from flask_restful import abort
 from funcy import partial
+from sqlalchemy import and_, func
 from sqlalchemy.orm.exc import StaleDataError
 
 from redash import models, settings
@@ -46,6 +47,8 @@ order_map = {
     "-created_by": "-users-name",
     "starred_at": "favorites-created_at",
     "-starred_at": "-favorites-created_at",
+    "schedule_failures": "schedule_failures",
+    "-schedule_failures": "-schedule_failures",
 }
 
 order_results = partial(_order_results, default_order="-created_at", allowed_orders=order_map)
@@ -131,6 +134,10 @@ class BaseQueryListResource(BaseResource):
         :qparam number page: Page number to retrieve
         :qparam number order: Name of column to order by
         :qparam number q: Full text search term
+        :qparam boolean only_with_schedule: Filter by queries with schedule set (true/false)
+        :qparam boolean only_with_failures: Filter by queries with failures (true/false)
+        :qparam number favorites_count_min: Minimum favorites count minimum threshold
+        :qparam number dashboard_count_min: Minimum dashboard count threshold
 
         Responds with an array of :ref:`query <query-response-label>` objects.
         """
@@ -140,6 +147,40 @@ class BaseQueryListResource(BaseResource):
         queries = self.get_queries(search_term)
 
         results = filter_by_tags(queries, models.Query.tags)
+
+        only_with_schedule = request.args.get("only_with_schedule")
+        if only_with_schedule is not None:
+            if only_with_schedule.lower() == "true":
+                results = results.filter(models.Query.schedule.isnot(None))
+            elif only_with_schedule.lower() == "false":
+                results = results.filter(models.Query.schedule.is_(None))
+
+        only_with_failures = request.args.get("only_with_failures")
+        if only_with_failures is not None:
+            if only_with_failures.lower() == "true":
+                results = results.filter(models.Query.schedule_failures > 0)
+            elif only_with_failures.lower() == "false":
+                results = results.filter(models.Query.schedule_failures == 0)
+
+        favorites_count_min = request.args.get("favorites_count_min", type=int)
+        if favorites_count_min is not None and favorites_count_min > 0:
+            results = results.outerjoin(
+                models.Favorite,
+                and_(
+                    models.Favorite.object_type == "Query",
+                    models.Favorite.object_id == models.Query.id,
+                ),
+            ).group_by(models.Query.id).having(func.count(models.Favorite.id) >= favorites_count_min)
+
+        dashboard_count_min = request.args.get("dashboard_count_min", type=int)
+        if dashboard_count_min is not None and dashboard_count_min > 0:
+            results = results.outerjoin(
+                models.Visualization,
+                models.Visualization.query_id == models.Query.id,
+            ).outerjoin(
+                models.Widget,
+                models.Widget.visualization_id == models.Visualization.id,
+            ).group_by(models.Query.id).having(func.count(func.distinct(models.Widget.dashboard_id)) >= dashboard_count_min)
 
         # order results according to passed order parameter,
         # special-casing search queries where the database
@@ -156,6 +197,7 @@ class BaseQueryListResource(BaseResource):
             serializer=QuerySerializer,
             with_stats=True,
             with_last_modified_by=False,
+            with_insights=True,
         )
 
         if search_term:

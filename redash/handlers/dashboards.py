@@ -1,6 +1,7 @@
 from flask import request, url_for
 from flask_restful import abort
 from funcy import partial, project
+from sqlalchemy import and_, func
 from sqlalchemy.orm.exc import StaleDataError
 
 from redash import models
@@ -43,6 +44,8 @@ class DashboardListResource(BaseResource):
         :qparam number page: Page number to retrieve
         :qparam number order: Name of column to order by
         :qparam number q: Full text search term
+        :qparam number favorites_count_min: Minimum favorites count threshold
+        :qparam number widget_count_min: Minimum widget count threshold
 
         Responds with an array of :ref:`dashboard <dashboard-response-label>`
         objects.
@@ -61,6 +64,23 @@ class DashboardListResource(BaseResource):
 
         results = filter_by_tags(results, models.Dashboard.tags)
 
+        favorites_count_min = request.args.get("favorites_count_min", type=int)
+        if favorites_count_min is not None and favorites_count_min > 0:
+            results = results.outerjoin(
+                models.Favorite,
+                and_(
+                    models.Favorite.object_type == "Dashboard",
+                    models.Favorite.object_id == models.Dashboard.id,
+                ),
+            ).group_by(models.Dashboard.id).having(func.count(models.Favorite.id) >= favorites_count_min)
+
+        widget_count_min = request.args.get("widget_count_min", type=int)
+        if widget_count_min is not None and widget_count_min > 0:
+            results = results.outerjoin(
+                models.Widget,
+                models.Widget.dashboard_id == models.Dashboard.id,
+            ).group_by(models.Dashboard.id).having(func.count(models.Widget.id) >= widget_count_min)
+
         # order results according to passed order parameter,
         # special-casing search queries where the database
         # provides an order by search rank
@@ -74,6 +94,7 @@ class DashboardListResource(BaseResource):
             page=page,
             page_size=page_size,
             serializer=DashboardSerializer,
+            with_insights=True,
         )
 
         if search_term:
