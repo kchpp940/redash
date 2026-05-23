@@ -1,5 +1,4 @@
 import PropTypes from "prop-types";
-import { ColumnProfile } from "@/lib/columnProfile";
 
 const VisualizationOptions = PropTypes.object;
 type VisualizationOptions = any;
@@ -7,13 +6,11 @@ type VisualizationOptions = any;
 type Data = {
   columns: any[];
   rows: any[];
-  columnProfiles?: ColumnProfile[];
 }; // eslint-disable-line react/forbid-prop-types
 
 const Data: PropTypes.Requireable<Data> = PropTypes.shape({
   columns: PropTypes.arrayOf(PropTypes.object).isRequired,
   rows: PropTypes.arrayOf(PropTypes.object).isRequired,
-  columnProfiles: PropTypes.arrayOf(PropTypes.object),
 });
 
 type VisualizationType = {

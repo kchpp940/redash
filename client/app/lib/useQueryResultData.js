@@ -1,18 +1,11 @@
 import { useMemo } from "react";
 import { get, invoke } from "lodash";
-import { computeColumnProfiles } from "@redash/viz/lib";
 
 function getQueryResultData(queryResult, queryResultStatus = null) {
-  const columns = invoke(queryResult, "getColumns") || [];
-  const rows = invoke(queryResult, "getData") || [];
-  // Use query result id as part of the cache key so that different query executions
-  // (or different queries with same column structure) are cached independently.
-  const queryResultId = get(queryResult, "query_result.id", null);
-  const cacheKey = queryResultId ? `qr:${queryResultId}` : undefined;
   return {
     status: queryResultStatus || invoke(queryResult, "getStatus") || null,
-    columns,
-    rows,
+    columns: invoke(queryResult, "getColumns") || [],
+    rows: invoke(queryResult, "getData") || [],
     filters: invoke(queryResult, "getFilters") || [],
     updatedAt: invoke(queryResult, "getUpdatedAt") || null,
     retrievedAt: get(queryResult, "query_result.retrieved_at", null),
@@ -21,7 +14,6 @@ function getQueryResultData(queryResult, queryResultStatus = null) {
     error: invoke(queryResult, "getError") || null,
     runtime: invoke(queryResult, "getRuntime") || null,
     metadata: get(queryResult, "query_result.data.metadata", {}),
-    columnProfiles: computeColumnProfiles(columns, rows, { cacheKey }),
   };
 }
 

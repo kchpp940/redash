@@ -8,8 +8,6 @@ import Button from "antd/lib/button";
 import Modal from "antd/lib/modal";
 import VisualizationRenderer from "@/components/visualizations/VisualizationRenderer";
 import PlainButton from "@/components/PlainButton";
-import ColumnProfilePanel from "@/components/ColumnProfilePanel";
-import useQueryResultData from "@/lib/useQueryResultData";
 
 import "./QueryVisualizationTabs.less";
 
@@ -127,8 +125,6 @@ export default function QueryVisualizationTabs({
 
   const [filters, setFilters] = useState([]);
 
-  const queryResultData = useQueryResultData(queryResult);
-
   return (
     <Tabs
       {...tabsProps}
@@ -153,21 +149,13 @@ export default function QueryVisualizationTabs({
           }
         >
           {queryResult ? (
-            <React.Fragment>
-              {visualization.type === "TABLE" &&
-                queryResultData &&
-                queryResultData.columnProfiles &&
-                queryResultData.columnProfiles.length > 0 && (
-                  <ColumnProfilePanel profiles={queryResultData.columnProfiles} />
-                )}
-              <VisualizationRenderer
-                visualization={visualization}
-                queryResult={queryResult}
-                context="query"
-                filters={filters}
-                onFiltersChange={setFilters}
-              />
-            </React.Fragment>
+            <VisualizationRenderer
+              visualization={visualization}
+              queryResult={queryResult}
+              context="query"
+              filters={filters}
+              onFiltersChange={setFilters}
+            />
           ) : (
             <EmptyState
               title="Query has no result"

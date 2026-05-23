@@ -1,9 +1,9 @@
 import { map } from "lodash";
-import React, { useMemo } from "react";
+import React from "react";
 import Collapse from "antd/lib/collapse";
 import Tooltip from "antd/lib/tooltip";
 import Typography from "antd/lib/typography";
-// @ts-expect-error ts-migrate(2724) FIXME: Module '"../../../../node_modules/react-sortable-h... Remove this comment to the next line
+// @ts-expect-error ts-migrate(2724) FIXME: Module '"../../../../node_modules/react-sortable-h... Remove this comment to see the full error message
 import { sortableElement } from "react-sortable-hoc";
 import { SortableContainer, DragHandle } from "@/components/sortable";
 import PropTypes from "prop-types";
@@ -12,8 +12,6 @@ import EyeOutlinedIcon from "@ant-design/icons/EyeOutlined";
 import EyeInvisibleOutlinedIcon from "@ant-design/icons/EyeInvisibleOutlined";
 
 import ColumnEditor from "./ColumnEditor";
-import ColumnProfileBadge from "./ColumnProfileBadge";
-import { ColumnProfile, columnProfilesToMap } from "@/lib/columnProfile";
 
 const { Text } = Typography;
 
@@ -23,14 +21,9 @@ type ColumnsSettingsProps = {
   options: any;
   onOptionsChange: any;
   variant: "table" | "details";
-  data?: {
-    columns?: any[];
-    rows?: any[];
-    columnProfiles?: ColumnProfile[];
-  };
 };
 
-export default function ColumnsSettings({ options, onOptionsChange, variant, data }: ColumnsSettingsProps) {
+export default function ColumnsSettings({ options, onOptionsChange, variant }: ColumnsSettingsProps) {
   function handleColumnChange(newColumn: any, event: any) {
     if (event) {
       event.stopPropagation();
@@ -48,13 +41,6 @@ export default function ColumnsSettings({ options, onOptionsChange, variant, dat
   const helperClass = `${variant}-editor-columns-dragged-item`;
   const containerClass = `${variant}-visualization-editor-columns`;
   const testPrefix = variant === "table" ? "Table" : "Details";
-
-  const profileMap = useMemo(() => {
-    if (data && data.columnProfiles) {
-      return columnProfilesToMap(data.columnProfiles);
-    }
-    return {};
-  }, [data]);
 
   return (
     <SortableContainer
@@ -84,11 +70,6 @@ export default function ColumnsSettings({ options, onOptionsChange, variant, dat
                     </Text>
                   )}
                 </span>
-                {profileMap[column.name] && (
-                  <span style={{ marginLeft: 8 }}>
-                    <ColumnProfileBadge profile={profileMap[column.name]} compact />
-                  </span>
-                )}
               </React.Fragment>
             }
             extra={
