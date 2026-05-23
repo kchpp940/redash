@@ -1,5 +1,5 @@
 import { find, has } from "lodash";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useReducer, useRef } from "react";
 import PropTypes from "prop-types";
 import moment from "moment";
 import { markdown } from "markdown";
@@ -65,6 +65,7 @@ function VisualizationEmbedFooter({
   hideTimestamp,
   apiKey,
 }) {
+  const canDownload = !!(queryResults && queryResults.isDone && queryResults.getData && queryResults.getData());
   const downloadMenu = (
     <Menu>
       <Menu.Item>
@@ -73,7 +74,7 @@ function VisualizationEmbedFooter({
           query={query}
           queryResult={queryResults}
           apiKey={apiKey}
-          disabled={!queryResults || !queryResults.getData || !queryResults.getData()}
+          disabled={!canDownload}
           embed>
           <FileOutlinedIcon /> Download as CSV File
         </QueryResultsLink>
@@ -84,7 +85,7 @@ function VisualizationEmbedFooter({
           query={query}
           queryResult={queryResults}
           apiKey={apiKey}
-          disabled={!queryResults || !queryResults.getData || !queryResults.getData()}
+          disabled={!canDownload}
           embed>
           <FileOutlinedIcon /> Download as TSV File
         </QueryResultsLink>
@@ -95,9 +96,9 @@ function VisualizationEmbedFooter({
           query={query}
           queryResult={queryResults}
           apiKey={apiKey}
-          disabled={!queryResults || !queryResults.getData || !queryResults.getData()}
+          disabled={!canDownload}
           embed>
-          <FileExcelOutlinedIcon /> Download as Excel File
+          <FileOutlinedIcon /> Download as Excel File
         </QueryResultsLink>
       </Menu.Item>
     </Menu>
@@ -125,7 +126,7 @@ function VisualizationEmbedFooter({
             </Link.Button>
           </Tooltip>
           {!query.hasParameters() && (
-            <Dropdown overlay={downloadMenu} disabled={!queryResults} trigger={["click"]} placement="topLeft">
+            <Dropdown overlay={downloadMenu} disabled={!canDownload} trigger={["click"]} placement="topLeft">
               <Button loading={!queryResults && !!refreshStartedAt} className="m-l-5">
                 Download Dataset
                 <i className="fa fa-caret-up m-l-5" aria-hidden="true" />
@@ -159,9 +160,8 @@ VisualizationEmbedFooter.defaultProps = {
 
 function VisualizationEmbed({ queryId, visualizationId, apiKey, onError }) {
   const [query, setQuery] = useState(null);
-  const [error, setError] = useState(null);
-  const [refreshStartedAt, setRefreshStartedAt] = useState(null);
-  const [queryResults, setQueryResults] = useState(null);
+  const queryResultRef = useRef(null);
+  const [, forceUpdate] = useReducer(x => x + 1, 0);
 
   const handleError = useImmutableCallback(onError);
 
@@ -182,23 +182,26 @@ function VisualizationEmbed({ queryId, visualizationId, apiKey, onError }) {
 
   const refreshQueryResults = useCallback(() => {
     if (query) {
-      setError(null);
-      setRefreshStartedAt(moment());
-      query
-        .getQueryResultPromise()
-        .then(result => {
-          setQueryResults(result);
-        })
-        .catch(err => {
-          setError(err.getError());
-        })
-        .finally(() => setRefreshStartedAt(null));
+      if (queryResultRef.current) {
+        queryResultRef.current.cancel();
+      }
+      const result = query.getQueryResult();
+      queryResultRef.current = result;
+      result.toPromise(() => forceUpdate()).catch(() => {});
+      forceUpdate();
     }
   }, [query]);
 
   useEffect(() => {
     document.querySelector("body").classList.add("headless");
     refreshQueryResults();
+
+    return () => {
+      if (queryResultRef.current) {
+        queryResultRef.current.stopPolling();
+        queryResultRef.current = null;
+      }
+    };
   }, [refreshQueryResults]);
 
   if (!query) {
@@ -222,6 +225,12 @@ function VisualizationEmbed({ queryId, visualizationId, apiKey, onError }) {
     return null;
   }
 
+  const queryResult = queryResultRef.current;
+  const isLoading = !!(queryResult && queryResult.isInProgress());
+  const isFailed = !!(queryResult && queryResult.isFailed());
+  const isCancelled = !!(queryResult && queryResult.isCancelled());
+  const isDone = !!(queryResult && queryResult.isDone());
+
   return (
     <div className="tile m-t-10 m-l-10 m-r-10 p-t-10 embed__vis" data-test="VisualizationEmbed">
       {!hideHeader && (
@@ -237,11 +246,16 @@ function VisualizationEmbed({ queryId, visualizationId, apiKey, onError }) {
             <Parameters parameters={query.getParametersDefs()} onValuesChange={refreshQueryResults} />
           </div>
         )}
-        {error && <div className="alert alert-danger" data-test="ErrorMessage">{`Error: ${error}`}</div>}
-        {!error && queryResults && (
-          <VisualizationRenderer visualization={visualization} queryResult={queryResults} context="widget" />
+        {isFailed && (
+          <div className="alert alert-danger" data-test="ErrorMessage">{`Error: ${queryResult.getError()}`}</div>
         )}
-        {!queryResults && refreshStartedAt && (
+        {isCancelled && (
+          <div className="alert alert-warning" data-test="CancelMessage">Query cancelled.</div>
+        )}
+        {isDone && (
+          <VisualizationRenderer visualization={visualization} queryResult={queryResult} context="widget" />
+        )}
+        {isLoading && (
           <div className="d-flex justify-content-center">
             <div className="spinner">
               <i className="zmdi zmdi-refresh zmdi-hc-spin zmdi-hc-5x" aria-hidden="true" />
@@ -252,9 +266,9 @@ function VisualizationEmbed({ queryId, visualizationId, apiKey, onError }) {
       </div>
       <VisualizationEmbedFooter
         query={query}
-        queryResults={queryResults}
-        updatedAt={queryResults ? queryResults.getUpdatedAt() : undefined}
-        refreshStartedAt={refreshStartedAt}
+        queryResults={queryResult}
+        updatedAt={queryResult ? queryResult.getUpdatedAt() : undefined}
+        refreshStartedAt={isLoading ? queryResult.getUpdatedAt() : null}
         queryUrl={!hideQueryLink ? query.getUrl() : null}
         hideTimestamp={hideTimestamp}
         apiKey={apiKey}

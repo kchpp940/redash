@@ -57,7 +57,7 @@ export default function useQueryExecute(query) {
       cancelCallback: () => {
         recordEvent("cancel_execute", "query", query.id);
         setExecutionState({ isCancelling: true });
-        newQueryResult.cancelExecution();
+        newQueryResult.cancel();
       },
     });
 
@@ -94,7 +94,8 @@ export default function useQueryExecute(query) {
       .catch(queryResult => {
         if (queryResultInExecution.current === newQueryResult) {
           if (executionState.loadedInitialResults) {
-            notifications.showNotification("Redash", `${query.name} failed to run: ${queryResult.getError()}`);
+            const suffix = queryResult.isCancelled() ? " cancelled." : ` failed to run: ${queryResult.getError()}`;
+            notifications.showNotification("Redash", `${query.name}${suffix}`);
           }
 
           setExecutionState({
@@ -103,7 +104,7 @@ export default function useQueryExecute(query) {
             error: queryResult.getError(),
             isExecuting: false,
             isCancelling: false,
-            executionStatus: ExecutionStatus.FAILED,
+            executionStatus: queryResult.isCancelled() ? ExecutionStatus.CANCELLED : ExecutionStatus.FAILED,
           });
         }
       });

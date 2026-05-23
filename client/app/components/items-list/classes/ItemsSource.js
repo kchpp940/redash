@@ -30,6 +30,12 @@ export class ItemsSource {
 
   // changes: object with flags or null (full refresh requested)
   _changed(changes) {
+    const state = {
+      paginator: this._paginator,
+      sorter: this._sorter,
+      searchTerm: this._searchTerm,
+      selectedTags: this._selectedTags,
+    };
     const customParams = {};
     const context = {
       ...this.getCallbackContext(),
@@ -38,13 +44,6 @@ export class ItemsSource {
       },
     };
     return this._beforeUpdate().then(() => {
-      const state = {
-        paginator: this._paginator,
-        sorter: this._sorter,
-        searchTerm: this._searchTerm,
-        selectedTags: this._selectedTags,
-        customParams,
-      };
       const fetchToken = Math.random().toString(36).substr(2);
       this._currentFetchToken = fetchToken;
       return this._fetcher

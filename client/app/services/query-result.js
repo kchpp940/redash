@@ -49,11 +49,22 @@ const QueryResultResource = {
   post: (data) => axios.post(createOrSaveUrl(data), data),
 };
 
+export const ExecutionState = {
+  PENDING: "pending",
+  STARTED: "started",
+  SUCCESS: "success",
+  FAILED: "failed",
+  CANCELLED: "cancelled",
+};
+
+const TERMINAL_STATES = [ExecutionState.SUCCESS, ExecutionState.FAILED, ExecutionState.CANCELLED];
+
 export const ExecutionStatus = {
   WAITING: "waiting",
   PROCESSING: "processing",
   DONE: "done",
   FAILED: "failed",
+  CANCELLED: "cancelled",
   LOADING_RESULT: "loading-result",
 };
 
@@ -64,15 +75,60 @@ const statuses = {
   4: ExecutionStatus.FAILED,
 };
 
+const stateToStatus = {
+  [ExecutionState.PENDING]: ExecutionStatus.WAITING,
+  [ExecutionState.STARTED]: ExecutionStatus.PROCESSING,
+  [ExecutionState.SUCCESS]: ExecutionStatus.DONE,
+  [ExecutionState.FAILED]: ExecutionStatus.FAILED,
+  [ExecutionState.CANCELLED]: ExecutionStatus.CANCELLED,
+};
+
+function resolveJobState(job) {
+  if (!job) {
+    return null;
+  }
+  if (job.state) {
+    return job.state;
+  }
+  if (job.error) {
+    return ExecutionState.FAILED;
+  }
+  if (job.status === 1) {
+    return ExecutionState.PENDING;
+  }
+  if (job.status === 2) {
+    return ExecutionState.STARTED;
+  }
+  if (job.status === 3) {
+    return ExecutionState.SUCCESS;
+  }
+  return null;
+}
+
 function handleErrorResponse(queryResult, error) {
   const status = get(error, "response.status");
+  const data = get(error, "response.data", {});
   switch (status) {
     case 403:
-      queryResult.update(error.response.data);
-      return;
     case 400:
-      if ("job" in error.response.data) {
-        queryResult.update(error.response.data);
+      if (data && typeof data === "object" && "job" in data && data.job && typeof data.job === "object") {
+        queryResult.update({
+          ...data,
+          job: {
+            ...data.job,
+            state: data.job.state || ExecutionState.FAILED,
+          },
+        });
+        return;
+      }
+      if (data && typeof data === "object" && data.message) {
+        queryResult.update({
+          job: {
+            error: data.message,
+            status: 4,
+            state: ExecutionState.FAILED,
+          },
+        });
         return;
       }
       break;
@@ -81,6 +137,7 @@ function handleErrorResponse(queryResult, error) {
         job: {
           error: "cached query result unavailable, please execute again.",
           status: 4,
+          state: ExecutionState.FAILED,
         },
       });
       return;
@@ -92,6 +149,7 @@ function handleErrorResponse(queryResult, error) {
     job: {
       error: get(error, "response.data.message", "Unknown error occurred. Please try again later."),
       status: 4,
+      state: ExecutionState.FAILED,
     },
   });
 }
@@ -102,14 +160,13 @@ function sleep(ms) {
 
 export function fetchDataFromJob(jobId, interval = 1000) {
   return axios.get(`api/jobs/${jobId}`).then((data) => {
-    const status = statuses[data.job.status];
-    if (status === ExecutionStatus.WAITING || status === ExecutionStatus.PROCESSING) {
+    const state = resolveJobState(data.job);
+    if (state === ExecutionState.PENDING || state === ExecutionState.STARTED) {
       return sleep(interval).then(() => fetchDataFromJob(data.job.id));
-    } else if (status === ExecutionStatus.DONE) {
+    } else if (state === ExecutionState.SUCCESS) {
       return data.job.result;
-    } else if (status === ExecutionStatus.FAILED) {
-      return Promise.reject(data.job.error);
     }
+    return Promise.reject(data.job.error);
   });
 }
 
@@ -123,11 +180,16 @@ class QueryResult {
     this.job = {};
     this.query_result = {};
     this.status = "waiting";
+    this.state = null;
 
     this.updatedAt = moment();
 
     // extended status flags
     this.isLoadingResult = false;
+
+    // polling control
+    this._stopped = false;
+    this._timeoutId = null;
 
     if (props) {
       this.update(props);
@@ -139,6 +201,7 @@ class QueryResult {
 
     if ("query_result" in props) {
       this.status = ExecutionStatus.DONE;
+      this.state = ExecutionState.SUCCESS;
       this.deferred.onStatusChange(ExecutionStatus.DONE);
 
       const columnTypes = {};
@@ -179,20 +242,40 @@ class QueryResult {
           if (column.type == null || column.type === "string") {
             column.type = columnTypes[column.name];
           }
-        }
+          }
       });
 
       this.deferred.resolve(this);
-    } else if (this.job.status === 3 || this.job.status === 2) {
-      this.deferred.onStatusChange(ExecutionStatus.PROCESSING);
-      this.status = "processing";
-    } else if (this.job.status === 4) {
-      this.status = statuses[this.job.status];
-      this.deferred.reject(new QueryResultError(this.job.error));
-    } else {
-      this.deferred.onStatusChange(undefined);
-      this.status = undefined;
+      return;
     }
+
+    const resolvedState = resolveJobState(this.job);
+    if (resolvedState) {
+      this.state = resolvedState;
+      this.status = stateToStatus[resolvedState];
+    } else {
+      this.state = null;
+      this.status = this.job && this.job.status ? statuses[this.job.status] : undefined;
+    }
+
+    if (resolvedState === ExecutionState.SUCCESS) {
+      this.deferred.onStatusChange(ExecutionStatus.DONE);
+      return;
+    }
+    if (resolvedState === ExecutionState.FAILED || resolvedState === ExecutionState.CANCELLED) {
+      this.deferred.reject(new QueryResultError(this.job.error));
+      return;
+    }
+    if (resolvedState === ExecutionState.STARTED) {
+      this.deferred.onStatusChange(ExecutionStatus.PROCESSING);
+      return;
+    }
+    if (resolvedState === ExecutionState.PENDING) {
+      this.deferred.onStatusChange(ExecutionStatus.WAITING);
+      return;
+    }
+
+    this.deferred.onStatusChange(undefined);
   }
 
   getId() {
@@ -207,11 +290,57 @@ class QueryResult {
     axios.delete(`api/jobs/${this.job.id}`);
   }
 
+  stopPolling() {
+    if (this._stopped) {
+      return;
+    }
+    this._stopped = true;
+    if (this._timeoutId) {
+      clearTimeout(this._timeoutId);
+      this._timeoutId = null;
+    }
+  }
+
+  cancel() {
+    this.stopPolling();
+    if (this.job.id && !this.isTerminal()) {
+      this.cancelExecution();
+    }
+  }
+
   getStatus() {
     if (this.isLoadingResult) {
       return ExecutionStatus.LOADING_RESULT;
     }
-    return this.status || statuses[this.job.status];
+    return this.status || (this.job && this.job.status ? statuses[this.job.status] : undefined);
+  }
+
+  getState() {
+    if (this.isLoadingResult) {
+      return ExecutionState.STARTED;
+    }
+    return this.state || resolveJobState(this.job);
+  }
+
+  isDone() {
+    return this.getState() === ExecutionState.SUCCESS;
+  }
+
+  isFailed() {
+    return this.getState() === ExecutionState.FAILED;
+  }
+
+  isCancelled() {
+    return this.getState() === ExecutionState.CANCELLED;
+  }
+
+  isInProgress() {
+    const state = this.getState();
+    return state === ExecutionState.PENDING || state === ExecutionState.STARTED;
+  }
+
+  isTerminal() {
+    return includes(TERMINAL_STATES, this.getState());
   }
 
   getError() {
@@ -371,15 +500,25 @@ class QueryResult {
   }
 
   loadResult(tryCount) {
+    if (this._stopped) {
+      return;
+    }
+
     this.isLoadingResult = true;
     this.deferred.onStatusChange(ExecutionStatus.LOADING_RESULT);
 
     QueryResultResource.get({ id: this.job.query_result_id })
       .then((response) => {
+        if (this._stopped) {
+          return;
+        }
         this.update(response);
         this.isLoadingResult = false;
       })
       .catch((error) => {
+        if (this._stopped) {
+          return;
+        }
         if (tryCount === undefined) {
           tryCount = 0;
         }
@@ -390,13 +529,17 @@ class QueryResult {
             job: {
               error: "failed communicating with server. Please check your Internet connection and try again.",
               status: 4,
+              state: ExecutionState.FAILED,
             },
           });
           this.isLoadingResult = false;
         } else {
-          setTimeout(
+          this._timeoutId = setTimeout(
             () => {
-              this.loadResult(tryCount + 1);
+              this._timeoutId = null;
+              if (!this._stopped) {
+                this.loadResult(tryCount + 1);
+              }
             },
             1000 * Math.pow(2, tryCount)
           );
@@ -405,6 +548,10 @@ class QueryResult {
   }
 
   refreshStatus(query, parameters, tryNumber = 1) {
+    if (this._stopped) {
+      return;
+    }
+
     const loadResult = () =>
       Auth.isAuthenticated() ? this.loadResult() : this.loadLatestCachedResult(query, parameters);
 
@@ -414,11 +561,18 @@ class QueryResult {
 
     request
       .then((jobResponse) => {
+        if (this._stopped) {
+          return;
+        }
         this.update(jobResponse);
 
-        if (this.getStatus() === "processing" && this.job.query_result_id && this.job.query_result_id !== "None") {
+        if (
+          this.getState() === ExecutionState.STARTED &&
+          this.job.query_result_id &&
+          this.job.query_result_id !== "None"
+        ) {
           loadResult();
-        } else if (this.getStatus() !== "failed") {
+        } else if (!this.isTerminal()) {
           let waitTime;
           if (tryNumber <= 10) {
             waitTime = 500;
@@ -427,18 +581,25 @@ class QueryResult {
           } else {
             waitTime = 3000;
           }
-          setTimeout(() => {
-            this.refreshStatus(query, parameters, tryNumber + 1);
+          this._timeoutId = setTimeout(() => {
+            this._timeoutId = null;
+            if (!this._stopped) {
+              this.refreshStatus(query, parameters, tryNumber + 1);
+            }
           }, waitTime);
         }
       })
       .catch((error) => {
+        if (this._stopped) {
+          return;
+        }
         logger("Connection error", error);
         // TODO: use QueryResultError, or better yet: exception/reject of promise.
         this.update({
           job: {
             error: "failed communicating with server. Please check your Internet connection and try again.",
             status: 4,
+            state: ExecutionState.FAILED,
           },
         });
       });

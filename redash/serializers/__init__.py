@@ -8,9 +8,8 @@ from flask_login import current_user
 from funcy import project
 from rq.job import JobStatus
 from rq.timeouts import JobTimeoutException
-from sqlalchemy import func, and_
 
-from redash import models, db
+from redash import models
 from redash.models.parameterized_query import ParameterizedQuery
 from redash.permissions import has_access, view_only
 from redash.serializers.query_result import (
@@ -76,17 +75,10 @@ class QuerySerializer(Serializer):
         self.options = kwargs
 
     def serialize(self):
-        with_insights = self.options.get("with_insights", True)
         if isinstance(self.object_or_list, models.Query):
             result = serialize_query(self.object_or_list, **self.options)
             if self.options.get("with_favorite_state", True) and not current_user.is_api_user():
                 result["is_favorite"] = models.Favorite.is_favorite(current_user.id, self.object_or_list)
-            if with_insights and not current_user.is_api_user():
-                query_id = self.object_or_list.id
-                result["dashboard_count"] = _get_query_dashboard_counts([query_id]).get(query_id, 0)
-                result["favorites_count"] = _get_query_favorites_counts([query_id]).get(query_id, 0)
-                result["last_viewed_at"] = _get_query_last_viewed_at([query_id]).get(query_id)
-                result["last_failure_at"] = _get_query_last_failure([query_id]).get(query_id)
         else:
             result = [serialize_query(query, **self.options) for query in self.object_or_list]
             if self.options.get("with_favorite_state", True):
@@ -103,19 +95,6 @@ class QuerySerializer(Serializer):
                     query["is_favorite"] = favorite is not None
                     if favorite:
                         query["starred_at"] = favorite.created_at
-            if with_insights and not current_user.is_api_user():
-                query_ids = [q["id"] for q in result]
-                dashboard_counts = _get_query_dashboard_counts(query_ids)
-                favorites_counts = _get_query_favorites_counts(query_ids)
-                last_viewed_at = _get_query_last_viewed_at(query_ids)
-                last_failure_at = _get_query_last_failure(query_ids)
-
-                for query in result:
-                    qid = query["id"]
-                    query["dashboard_count"] = dashboard_counts.get(qid, 0)
-                    query["favorites_count"] = favorites_counts.get(qid, 0)
-                    query["last_viewed_at"] = last_viewed_at.get(qid)
-                    query["last_failure_at"] = last_failure_at.get(qid)
 
         return result
 
@@ -145,7 +124,6 @@ def serialize_query(
         "version": query.version,
         "tags": query.tags or [],
         "is_safe": query.parameterized.is_safe,
-        "schedule_failures": query.schedule_failures,
     }
 
     if with_user:
@@ -288,16 +266,10 @@ class DashboardSerializer(Serializer):
         self.options = kwargs
 
     def serialize(self):
-        with_insights = self.options.get("with_insights", True)
         if isinstance(self.object_or_list, models.Dashboard):
             result = serialize_dashboard(self.object_or_list, **self.options)
             if self.options.get("with_favorite_state", True) and not current_user.is_api_user():
                 result["is_favorite"] = models.Favorite.is_favorite(current_user.id, self.object_or_list)
-            if with_insights and not current_user.is_api_user():
-                dashboard_id = self.object_or_list.id
-                result["favorites_count"] = _get_dashboard_favorites_counts([dashboard_id]).get(dashboard_id, 0)
-                result["last_viewed_at"] = _get_dashboard_last_viewed_at([dashboard_id]).get(dashboard_id)
-                result["widget_count"] = _get_dashboard_widget_counts([dashboard_id]).get(dashboard_id, 0)
         else:
             result = [serialize_dashboard(obj, **self.options) for obj in self.object_or_list]
             if self.options.get("with_favorite_state", True):
@@ -314,19 +286,30 @@ class DashboardSerializer(Serializer):
                     query["is_favorite"] = favorite is not None
                     if favorite:
                         query["starred_at"] = favorite.created_at
-            if with_insights and not current_user.is_api_user():
-                dashboard_ids = [d["id"] for d in result]
-                favorites_counts = _get_dashboard_favorites_counts(dashboard_ids)
-                last_viewed_at = _get_dashboard_last_viewed_at(dashboard_ids)
-                widget_counts = _get_dashboard_widget_counts(dashboard_ids)
-
-                for dashboard in result:
-                    did = dashboard["id"]
-                    dashboard["favorites_count"] = favorites_counts.get(did, 0)
-                    dashboard["last_viewed_at"] = last_viewed_at.get(did)
-                    dashboard["widget_count"] = widget_counts.get(did, 0)
 
         return result
+
+
+def _job_state(job, error, result):
+    """
+    Compute the canonical state of a query execution job.
+
+    The returned state is a stable, user-friendly string shared between the
+    backend and the frontend. It is intentionally a subset of the raw RQ
+    ``JobStatus`` values, collapsing transient RQ states (deferred / scheduled)
+    into ``pending`` and treating cancelled executions as ``cancelled`` rather
+    than the generic ``failed`` state.
+    """
+    if error or isinstance(result, Exception) or (isinstance(result, dict) and "error" in result):
+        return "failed"
+    if job.is_cancelled:
+        return "cancelled"
+    status = job.get_status()
+    if status == JobStatus.FINISHED:
+        return "success"
+    if status == JobStatus.STARTED:
+        return "started"
+    return "pending"
 
 
 def serialize_job(job):
@@ -368,133 +351,9 @@ def serialize_job(job):
             "id": job.id,
             "updated_at": updated_at,
             "status": status,
+            "state": _job_state(job, error, result),
             "error": error,
             "result": result,
             "query_result_id": query_result_id,
         }
     }
-
-
-def _get_query_dashboard_counts(query_ids):
-    if not query_ids:
-        return {}
-    rows = (
-        db.session.query(
-            models.Visualization.query_id,
-            func.count(func.distinct(models.Widget.dashboard_id)),
-        )
-        .join(models.Widget, models.Widget.visualization_id == models.Visualization.id)
-        .filter(models.Visualization.query_id.in_(query_ids))
-        .group_by(models.Visualization.query_id)
-        .all()
-    )
-    return {row[0]: row[1] for row in rows}
-
-
-def _get_query_favorites_counts(query_ids):
-    if not query_ids:
-        return {}
-    rows = (
-        db.session.query(
-            models.Favorite.object_id,
-            func.count(models.Favorite.id),
-        )
-        .filter(
-            models.Favorite.object_type == "Query",
-            models.Favorite.object_id.in_(query_ids),
-        )
-        .group_by(models.Favorite.object_id)
-        .all()
-    )
-    return {row[0]: row[1] for row in rows}
-
-
-def _get_query_last_viewed_at(query_ids):
-    if not query_ids:
-        return {}
-    rows = (
-        db.session.query(
-            models.Event.object_id.cast(db.Integer),
-            func.max(models.Event.created_at),
-        )
-        .filter(
-            models.Event.object_type == "query",
-            models.Event.action == "view",
-            models.Event.object_id.cast(db.Integer).in_(query_ids),
-        )
-        .group_by(models.Event.object_id)
-        .all()
-    )
-    return {row[0]: row[1] for row in rows}
-
-
-def _get_query_last_failure(query_ids):
-    if not query_ids:
-        return {}
-    rows = (
-        db.session.query(
-            models.Event.object_id.cast(db.Integer),
-            func.max(models.Event.created_at),
-        )
-        .filter(
-            models.Event.object_type == "query",
-            models.Event.action == "execute",
-            models.Event.additional_properties["status"].astext == "failed",
-            models.Event.object_id.cast(db.Integer).in_(query_ids),
-        )
-        .group_by(models.Event.object_id)
-        .all()
-    )
-    return {row[0]: row[1] for row in rows}
-
-
-def _get_dashboard_favorites_counts(dashboard_ids):
-    if not dashboard_ids:
-        return {}
-    rows = (
-        db.session.query(
-            models.Favorite.object_id,
-            func.count(models.Favorite.id),
-        )
-        .filter(
-            models.Favorite.object_type == "Dashboard",
-            models.Favorite.object_id.in_(dashboard_ids),
-        )
-        .group_by(models.Favorite.object_id)
-        .all()
-    )
-    return {row[0]: row[1] for row in rows}
-
-
-def _get_dashboard_last_viewed_at(dashboard_ids):
-    if not dashboard_ids:
-        return {}
-    rows = (
-        db.session.query(
-            models.Event.object_id.cast(db.Integer),
-            func.max(models.Event.created_at),
-        )
-        .filter(
-            models.Event.object_type == "dashboard",
-            models.Event.action == "view",
-            models.Event.object_id.cast(db.Integer).in_(dashboard_ids),
-        )
-        .group_by(models.Event.object_id)
-        .all()
-    )
-    return {row[0]: row[1] for row in rows}
-
-
-def _get_dashboard_widget_counts(dashboard_ids):
-    if not dashboard_ids:
-        return {}
-    rows = (
-        db.session.query(
-            models.Widget.dashboard_id,
-            func.count(models.Widget.id),
-        )
-        .filter(models.Widget.dashboard_id.in_(dashboard_ids))
-        .group_by(models.Widget.dashboard_id)
-        .all()
-    )
-    return {row[0]: row[1] for row in rows}
