@@ -4,7 +4,7 @@ import { visualizationsSettings } from "@/visualizations/visualizationsSettings"
 
 function stepValueToString(value: any) {
   if (moment.isMoment(value)) {
-    const format = visualizationsSettings.dateTimeFormat || "DD/MM/YY HH:mm";
+    const format = visualizationsSettings.dateTimeFormat || "DD/MM/YYYY HH:mm";
     return value.format(format);
   }
   return toString(value);

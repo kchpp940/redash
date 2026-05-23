@@ -413,3 +413,104 @@ class DashboardForkResource(BaseResource):
         self.record_event({"action": "fork", "object_id": dashboard_id, "object_type": "dashboard"})
 
         return DashboardSerializer(fork_dashboard, with_widgets=True).serialize()
+
+
+class DashboardFilterPresetListResource(BaseResource):
+    @require_permission("list_dashboards")
+    def get(self, dashboard_id):
+        dashboard = models.Dashboard.get_by_id_and_org(dashboard_id, self.current_org)
+        presets = models.DashboardFilterPreset.query.filter(
+            models.DashboardFilterPreset.dashboard_id == dashboard.id,
+            models.DashboardFilterPreset.org_id == self.current_org.id,
+        ).all()
+        return [preset.to_dict() for preset in presets]
+
+    @require_permission("edit_dashboard")
+    def post(self, dashboard_id):
+        dashboard = models.Dashboard.get_by_id_and_org(dashboard_id, self.current_org)
+        preset_properties = request.get_json(force=True)
+        name = preset_properties.get("name", "").strip()
+        if not name:
+            abort(400, message="Preset name is required.")
+
+        options = preset_properties.get("options", {})
+        is_public = bool(preset_properties.get("is_public", False))
+
+        existing = models.DashboardFilterPreset.query.filter(
+            models.DashboardFilterPreset.dashboard_id == dashboard.id,
+            models.DashboardFilterPreset.name == name,
+        ).first()
+        if existing:
+            existing.options = options
+            existing.is_public = is_public
+            preset = existing
+        else:
+            preset = models.DashboardFilterPreset(
+                name=name,
+                dashboard=dashboard,
+                org=self.current_org,
+                user=self.current_user,
+                options=options,
+                is_public=is_public,
+            )
+        models.db.session.add(preset)
+        models.db.session.commit()
+
+        self.record_event(
+            {
+                "action": "save_filter_preset",
+                "object_id": dashboard.id,
+                "object_type": "dashboard",
+                "preset_name": name,
+                "is_public": is_public,
+            }
+        )
+
+        return preset.to_dict()
+
+
+class DashboardFilterPresetResource(BaseResource):
+    @require_permission("edit_dashboard")
+    def delete(self, dashboard_id, preset_id):
+        dashboard = models.Dashboard.get_by_id_and_org(dashboard_id, self.current_org)
+        preset = models.DashboardFilterPreset.query.filter(
+            models.DashboardFilterPreset.id == preset_id,
+            models.DashboardFilterPreset.dashboard_id == dashboard.id,
+        ).first()
+        if preset is None:
+            abort(404)
+
+        models.db.session.delete(preset)
+        models.db.session.commit()
+
+        self.record_event(
+            {
+                "action": "delete_filter_preset",
+                "object_id": dashboard.id,
+                "object_type": "dashboard",
+                "preset_name": preset.name,
+            }
+        )
+
+        return {"message": "ok"}
+
+
+class PublicDashboardFilterPresetListResource(BaseResource):
+    decorators = BaseResource.decorators + [csp_allows_embeding]
+
+    def get(self, token):
+        if self.current_org.get_setting("disable_public_urls"):
+            abort(400, message="Public URLs are disabled.")
+
+        if not isinstance(self.current_user, models.ApiUser):
+            api_key = get_object_or_404(models.ApiKey.get_by_api_key, token)
+            dashboard = api_key.object
+        else:
+            dashboard = self.current_user.object
+
+        presets = models.DashboardFilterPreset.query.filter(
+            models.DashboardFilterPreset.dashboard_id == dashboard.id,
+            models.DashboardFilterPreset.org_id == self.current_org.id,
+            models.DashboardFilterPreset.is_public.is_(True),
+        ).all()
+        return [preset.to_dict() for preset in presets]

@@ -61,8 +61,8 @@ export function getDefaultColumnsOptions(columns: any, extraFields = {}) {
 
 export function getDefaultFormatOptions(column: any) {
   const dateTimeFormat = {
-    date: visualizationsSettings.dateFormat || "DD/MM/YY",
-    datetime: visualizationsSettings.dateTimeFormat || "DD/MM/YY HH:mm",
+    date: visualizationsSettings.dateFormat || "DD/MM/YYYY",
+    datetime: visualizationsSettings.dateTimeFormat || "DD/MM/YYYY HH:mm",
   };
   const numberFormat = {
     integer: visualizationsSettings.integerFormat || "0,0",

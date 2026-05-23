@@ -38,8 +38,8 @@ function Link(props: any) {
 export const visualizationsSettings = {
   HelpTriggerComponent: HelpTrigger,
   LinkComponent: Link,
-  dateFormat: "DD/MM/YY",
-  dateTimeFormat: "DD/MM/YY HH:mm",
+  dateFormat: "DD/MM/YYYY",
+  dateTimeFormat: "DD/MM/YYYY HH:mm",
   integerFormat: "0,0",
   floatFormat: "0,0.00",
   nullValue: "null",

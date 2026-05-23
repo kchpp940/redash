@@ -17,25 +17,11 @@ function NullValueComponent() {
   return <span className="display-as-null">{visualizationsSettings.nullValue}</span>;
 }
 
-function formatNestedValue(value: any) {
-  if (value !== null && typeof value === "object") {
-    try {
-      return JSON.stringify(value);
-    } catch (e) {
-      return toString(value);
-    }
-  }
-  return value;
-}
-
 export function createTextFormatter(highlightLinks: any) {
   if (highlightLinks) {
     return (value: any) => {
       if (value === null) {
         return <NullValueComponent/>
-      }
-      if (value !== null && typeof value === "object") {
-        return formatNestedValue(value);
       }
       if (isString(value)) {
         const Link = visualizationsSettings.LinkComponent;
@@ -51,15 +37,7 @@ export function createTextFormatter(highlightLinks: any) {
       return toString(value);
     };
   }
-  return (value: any) => {
-    if (value === null) {
-      return <NullValueComponent/>;
-    }
-    if (value !== null && typeof value === "object") {
-      return formatNestedValue(value);
-    }
-    return toString(value);
-  };
+  return (value: any) => value === null ? <NullValueComponent/> : toString(value);
 }
 
 function toMoment(value: any) {
@@ -79,25 +57,11 @@ export function createDateTimeFormatter(format: any) {
       if (value === null) {
         return <NullValueComponent/>;
       }
-      if (value === "") {
-        return "";
-      }
       const wrapped = toMoment(value);
       return wrapped.isValid() ? wrapped.format(format) : toString(value);
     };
   }
-  return (value: any) => {
-    if (value === null) {
-      return <NullValueComponent/>;
-    }
-    if (value === "") {
-      return "";
-    }
-    if (value !== null && typeof value === "object") {
-      return formatNestedValue(value);
-    }
-    return toString(value);
-  };
+  return (value: any) => value === null ? <NullValueComponent/> : toString(value);
 }
 
 export function createBooleanFormatter(values: any) {
@@ -142,15 +106,7 @@ export function createNumberFormatter(format: any, canReturnHTMLElement: boolean
         return n.set(value).format(format);
     }
   }
-  return (value: any) => {
-    if (canReturnHTMLElement && value === null) {
-      return <NullValueComponent/>;
-    }
-    if (value !== null && typeof value === "object") {
-      return formatNestedValue(value);
-    }
-    return toString(value);
-  };
+  return (value: any) => (canReturnHTMLElement && value === null) ? <NullValueComponent/> : toString(value);
 }
 
 export function formatSimpleTemplate(str: any, data: any) {

@@ -13,12 +13,16 @@ from redash.handlers.alerts import (
 from redash.handlers.base import org_scoped_rule
 from redash.handlers.dashboards import (
     DashboardFavoriteListResource,
+    DashboardFavoriteResource,
+    DashboardFilterPresetListResource,
+    DashboardFilterPresetResource,
     DashboardForkResource,
     DashboardListResource,
     DashboardResource,
     DashboardShareResource,
     DashboardTagsResource,
     MyDashboardsResource,
+    PublicDashboardFilterPresetListResource,
     PublicDashboardResource,
 )
 from redash.handlers.data_sources import (
@@ -285,3 +289,20 @@ api.add_org_resource(QuerySnippetResource, "/api/query_snippets/<snippet_id>", e
 api.add_org_resource(QuerySnippetListResource, "/api/query_snippets", endpoint="query_snippets")
 
 api.add_org_resource(OrganizationSettings, "/api/settings/organization", endpoint="organization_settings")
+
+api.add_org_resource(
+    DashboardFilterPresetListResource,
+    "/api/dashboards/<dashboard_id>/filter-presets",
+    endpoint="dashboard_filter_presets",
+)
+api.add_org_resource(
+    DashboardFilterPresetResource,
+    "/api/dashboards/<dashboard_id>/filter-presets/<preset_id>",
+    endpoint="dashboard_filter_preset",
+)
+
+api.add_org_resource(
+    PublicDashboardFilterPresetListResource,
+    "/api/dashboards/public/<token>/filter-presets",
+    endpoint="public_dashboard_filter_presets",
+)

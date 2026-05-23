@@ -176,6 +176,11 @@ const DashboardService = {
   favorite: ({ id }) => axios.post(`api/dashboards/${id}/favorite`),
   unfavorite: ({ id }) => axios.delete(`api/dashboards/${id}/favorite`),
   fork: ({ id }) => axios.post(`api/dashboards/${id}/fork`, { id }).then(transformResponse),
+  getFilterPresets: ({ id }) => axios.get(`api/dashboards/${id}/filter-presets`),
+  getFilterPresetsByToken: ({ token }) => axios.get(`api/dashboards/public/${token}/filter-presets`),
+  saveFilterPreset: ({ id, name, options, is_public }) =>
+    axios.post(`api/dashboards/${id}/filter-presets`, { name, options, is_public }),
+  deleteFilterPreset: ({ id, presetId }) => axios.delete(`api/dashboards/${id}/filter-presets/${presetId}`),
 };
 
 _.extend(Dashboard, DashboardService);

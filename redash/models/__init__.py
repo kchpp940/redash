@@ -1237,6 +1237,38 @@ class Dashboard(ChangeTrackingMixin, TimestampMixin, BelongsToOrgMixin, db.Model
         return func.lower(cls.name)
 
 
+@generic_repr("id", "name", "dashboard_id", "user_id", "is_public")
+class DashboardFilterPreset(TimestampMixin, BelongsToOrgMixin, db.Model):
+    id = primary_key("DashboardFilterPreset")
+    org_id = Column(key_type("Organization"), db.ForeignKey("organizations.id"))
+    org = db.relationship(Organization, backref="filter_presets")
+    dashboard_id = Column(key_type("Dashboard"), db.ForeignKey("dashboards.id"), index=True)
+    dashboard = db.relationship(Dashboard, backref="filter_presets")
+    user_id = Column(key_type("User"), db.ForeignKey("users.id"), nullable=True)
+    user = db.relationship(User)
+    name = Column(db.String(255))
+    options = Column(MutableDict.as_mutable(JSONB), default={})
+    is_public = Column(db.Boolean, default=False, nullable=False, server_default="false")
+
+    __tablename__ = "dashboard_filter_presets"
+    __table_args__ = (UniqueConstraint("dashboard_id", "name", name="uq_filter_preset_dashboard_name"),)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "name": self.name,
+            "dashboard_id": self.dashboard_id,
+            "options": self.options,
+            "is_public": bool(self.is_public),
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+        }
+
+    @classmethod
+    def get_by_id_and_org(cls, object_id, org):
+        return super().get_by_id_and_org(object_id, org)
+
+
 @generic_repr("id", "name", "type", "query_id")
 class Visualization(TimestampMixin, BelongsToOrgMixin, db.Model):
     id = primary_key("Visualization")

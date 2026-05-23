@@ -23,7 +23,7 @@ const DEFAULT_OPTIONS = {
   // showDataLabels: false, // depends on chart type
   numberFormat: "0,0[.]00000",
   percentFormat: "0[.]00%",
-  // dateTimeFormat: 'DD/MM/YY HH:mm', // will be set from visualizationsSettings
+  // dateTimeFormat: 'DD/MM/YYYY HH:mm', // will be set from visualizationsSettings
   textFormat: "", // default: combination of {{ @@yPercent }} ({{ @@y }} ± {{ @@yError }})
 
   enableLink: false,
