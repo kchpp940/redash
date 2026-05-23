@@ -1,7 +1,6 @@
 import { map, maxBy, sortBy, toString } from "lodash";
 import moment from "moment";
 import { visualizationsSettings } from "@/visualizations/visualizationsSettings";
-import { isNumberValue, isNullValue, convertValueByType, ColumnType } from "@/lib/columnType";
 
 function stepValueToString(value: any) {
   if (moment.isMoment(value)) {
@@ -24,14 +23,10 @@ export default function prepareData(rows: any, options: any) {
     rows = rows.reverse();
   }
 
-  const data = map(rows, row => {
-    const rawValue = row[options.valueCol.colName];
-    const numericValue = isNullValue(rawValue) ? 0.0 : convertValueByType(rawValue, ColumnType.NUMBER);
-    return {
-      step: stepValueToString(row[options.stepCol.colName]),
-      value: (isNumberValue(numericValue) ? numericValue : 0.0) as number,
-    };
-  });
+  const data = map(rows, row => ({
+    step: stepValueToString(row[options.stepCol.colName]),
+    value: parseFloat(row[options.valueCol.colName]) || 0.0,
+  }));
 
   // @ts-expect-error ts-migrate(2532) FIXME: Object is possibly 'undefined'.
   const maxVal = maxBy(data, d => d.value).value;

@@ -283,10 +283,14 @@ class PublicDashboardResource(BaseResource):
         :>json array widgets: An array of arrays of :ref:`public widgets <public-widget-label>`, corresponding to the rows and columns the widgets are displayed in
         """
         if self.current_org.get_setting("disable_public_urls"):
-            abort(400, message="Public URLs are disabled.")
+            return {"message": "Public URLs are disabled.", "error_type": "public_urls_disabled"}, 400
 
         if not isinstance(self.current_user, models.ApiUser):
-            api_key = get_object_or_404(models.ApiKey.get_by_api_key, token)
+            api_key = models.ApiKey.query.filter(
+                models.ApiKey.api_key == token, models.ApiKey.active.is_(True)
+            ).first()
+            if api_key is None:
+                return {"message": "Invalid or expired public dashboard token.", "error_type": "invalid_api_key"}, 404
             dashboard = api_key.object
         else:
             dashboard = self.current_user.object

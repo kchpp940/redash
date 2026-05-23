@@ -3,22 +3,7 @@ import moment from "moment";
 import { axios } from "@/services/axios";
 import { QueryResultError } from "@/services/query";
 import { Auth } from "@/services/auth";
-import { uniqBy, each, includes, extend, forOwn, get } from "lodash";
-import {
-  inferColumnType as _inferColumnType,
-  isDateTimeValue,
-  isDateValue,
-  isNumberValue as _isNumberValue,
-  isIntegerValue as _isIntegerValue,
-  inferValueType as _inferValueType,
-} from "@/lib/columnType";
-
-export const isDateTime = isDateTimeValue;
-export const isDate = isDateValue;
-export const isNumberValue = _isNumberValue;
-export const isIntegerValue = _isIntegerValue;
-export const inferValueType = _inferValueType;
-export const inferColumnType = _inferColumnType;
+import { isString, uniqBy, each, isNumber, includes, extend, forOwn, get } from "lodash";
 
 const logger = debug("redash:services:QueryResult");
 const filterTypes = ["filter", "multi-filter", "multiFilter"];
@@ -70,6 +55,7 @@ export const ExecutionStatus = {
   DONE: "done",
   FAILED: "failed",
   LOADING_RESULT: "loading-result",
+  CANCELLED: "cancelled",
 };
 
 const statuses = {
@@ -77,36 +63,39 @@ const statuses = {
   2: ExecutionStatus.PROCESSING,
   3: ExecutionStatus.DONE,
   4: ExecutionStatus.FAILED,
+  5: ExecutionStatus.CANCELLED,
+  6: ExecutionStatus.WAITING,
+  7: ExecutionStatus.WAITING,
 };
 
 function handleErrorResponse(queryResult, error) {
-  const status = get(error, "response.status");
-  switch (status) {
-    case 403:
-      queryResult.update(error.response.data);
-      return;
-    case 400:
-      if ("job" in error.response.data) {
-        queryResult.update(error.response.data);
-        return;
-      }
-      break;
-    case 404:
-      queryResult.update({
-        job: {
-          error: "cached query result unavailable, please execute again.",
-          status: 4,
-        },
-      });
-      return;
-    // no default
+  queryResult.isLoadingResult = false;
+
+  const responseData = get(error, "response.data", {});
+  const httpStatus = get(error, "response.status");
+
+  if (responseData && responseData.job && responseData.job.status === 4) {
+    queryResult.update(responseData);
+    return;
+  }
+
+  if (responseData && responseData.message) {
+    queryResult.update({
+      job: {
+        error: responseData.message,
+        status: 4,
+        error_type: "http_error_" + (httpStatus || "unknown"),
+      },
+    });
+    return;
   }
 
   logger("Unknown error", error);
   queryResult.update({
     job: {
-      error: get(error, "response.data.message", "Unknown error occurred. Please try again later."),
+      error: get(error, "message", "Unknown error occurred. Please try again later."),
       status: 4,
+      error_type: "unknown_error",
     },
   });
 }
@@ -126,6 +115,10 @@ export function fetchDataFromJob(jobId, interval = 1000) {
       return Promise.reject(data.job.error);
     }
   });
+}
+
+export function isDateTime(v) {
+  return isString(v) && moment(v, moment.ISO_8601, true).isValid() && /^\d{4}-\d{2}-\d{2}T/.test(v);
 }
 
 class QueryResult {
@@ -153,44 +146,33 @@ class QueryResult {
       this.deferred.onStatusChange(ExecutionStatus.DONE);
 
       const columnTypes = {};
-      const columnValues = {};
 
+      // TODO: we should stop manipulating incoming data, and switch to relaying
+      // on the column type set by the backend. This logic is prone to errors,
+      // and better be removed. Kept for now, for backward compatability.
       each(this.query_result.data.rows, (row) => {
         forOwn(row, (v, k) => {
-          if (!columnValues[k]) {
-            columnValues[k] = [];
-          }
-          columnValues[k].push(v);
-        });
-      });
-
-      forOwn(columnValues, (values, k) => {
-        columnTypes[k] = inferColumnType(values);
-      });
-
-      each(this.query_result.data.rows, (row) => {
-        forOwn(row, (v, k) => {
-          const type = columnTypes[k];
-          if (v === null || v === undefined) {
-            return;
-          }
-          if (type === "datetime") {
-            const m = moment.utc(v, moment.ISO_8601, true);
-            if (m.isValid()) {
-              row[k] = m;
-            } else {
-              const m2 = moment.utc(v, ["YYYY-MM-DD HH:mm:ss", "YYYY-MM-DDTHH:mm:ss.SSS"], true);
-              if (m2.isValid()) {
-                row[k] = m2;
-              }
-            }
-          } else if (type === "date") {
-            const m = moment.utc(v, "YYYY-MM-DD", true);
-            if (m.isValid()) {
-              row[k] = m;
-            }
-          } else if (type === "object") {
+          let newType = null;
+          if (isNumber(v)) {
+            newType = "float";
+          } else if (isDateTime(v)) {
+            row[k] = moment.utc(v);
+            newType = "datetime";
+          } else if (isString(v) && v.match(/^\d{4}-\d{2}-\d{2}$/)) {
+            row[k] = moment.utc(v);
+            newType = "date";
+          } else if (typeof v === "object" && v !== null) {
             row[k] = JSON.stringify(v);
+          } else {
+            newType = "string";
+          }
+
+          if (newType !== null) {
+            if (columnTypes[k] !== undefined && columnTypes[k] !== newType) {
+              columnTypes[k] = "string";
+            } else {
+              columnTypes[k] = newType;
+            }
           }
         });
       });
@@ -205,15 +187,40 @@ class QueryResult {
       });
 
       this.deferred.resolve(this);
-    } else if (this.job.status === 3 || this.job.status === 2) {
-      this.deferred.onStatusChange(ExecutionStatus.PROCESSING);
-      this.status = "processing";
-    } else if (this.job.status === 4) {
-      this.status = statuses[this.job.status];
-      this.deferred.reject(new QueryResultError(this.job.error));
+    } else if (this.job && this.job.status !== undefined && this.job.status !== null) {
+      if (this.job.status === 3) {
+        this.deferred.onStatusChange(ExecutionStatus.DONE);
+        this.status = ExecutionStatus.DONE;
+      } else if (this.job.status === 2) {
+        this.deferred.onStatusChange(ExecutionStatus.PROCESSING);
+        this.status = ExecutionStatus.PROCESSING;
+      } else if (this.job.status === 4) {
+        this.status = ExecutionStatus.FAILED;
+        this.deferred.reject(new QueryResultError(this.job.error, this.job.error_type));
+      } else if (this.job.status === 5) {
+        this.status = ExecutionStatus.CANCELLED;
+        this.deferred.reject(new QueryResultError(this.job.error || "Query cancelled.", this.job.error_type || "cancelled"));
+      } else if (this.job.status === 1 || this.job.status === 6 || this.job.status === 7) {
+        this.status = ExecutionStatus.WAITING;
+        this.deferred.onStatusChange(ExecutionStatus.WAITING);
+      } else {
+        this.status = ExecutionStatus.FAILED;
+        this.deferred.reject(
+          new QueryResultError(this.job.error || "Unknown query result status.", this.job.error_type || "unknown_status")
+        );
+      }
     } else {
-      this.deferred.onStatusChange(undefined);
-      this.status = undefined;
+      // Response without `query_result` or `job` – assume a failure state
+      // so the caller can stop waiting and display an error instead of hanging.
+      this.status = ExecutionStatus.FAILED;
+      if (!this.job) {
+        this.job = {};
+      }
+      if (!this.job.error) {
+        this.job.error = "Unknown error occurred. Please try again later.";
+      }
+      this.job.status = 4;
+      this.deferred.reject(new QueryResultError(this.job.error, this.job.error_type || "unknown_error"));
     }
   }
 
@@ -412,6 +419,7 @@ class QueryResult {
             job: {
               error: "failed communicating with server. Please check your Internet connection and try again.",
               status: 4,
+              error_type: "connection_error",
             },
           });
           this.isLoadingResult = false;
@@ -461,6 +469,7 @@ class QueryResult {
           job: {
             error: "failed communicating with server. Please check your Internet connection and try again.",
             status: 4,
+            error_type: "connection_error",
           },
         });
       });

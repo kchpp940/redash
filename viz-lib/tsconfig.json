@@ -18,8 +18,7 @@
     "forceConsistentCasingInFileNames": true,
     "baseUrl": "./",
     "paths": {
-      "@/*": ["./src/*"],
-      "@/lib/columnType": ["../client/app/lib/columnType.js"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src/**/*"]

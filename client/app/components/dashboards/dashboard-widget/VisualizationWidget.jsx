@@ -19,6 +19,7 @@ import PlainButton from "@/components/PlainButton";
 import ExpandedWidgetDialog from "@/components/dashboards/ExpandedWidgetDialog";
 import EditParameterMappingsDialog from "@/components/dashboards/EditParameterMappingsDialog";
 import VisualizationRenderer from "@/components/visualizations/VisualizationRenderer";
+import { adaptQueryResultError } from "@/services/error-adapter";
 
 import Widget from "./Widget";
 
@@ -279,15 +280,18 @@ class VisualizationWidget extends React.Component {
     const widgetStatus = widgetQueryResult && widgetQueryResult.getStatus();
     switch (widgetStatus) {
       case "failed":
+      case "cancelled": {
+        const error = adaptQueryResultError(widgetQueryResult);
         return (
           <div className="body-row-auto scrollbox">
-            {widgetQueryResult.getError() && (
+            {error.message && (
               <div className="alert alert-danger m-5">
-                Error running query: <strong>{widgetQueryResult.getError()}</strong>
+                Error running query: <strong>{error.message}</strong>
               </div>
             )}
           </div>
         );
+      }
       case "done":
         return (
           <div className="body-row-auto scrollbox">

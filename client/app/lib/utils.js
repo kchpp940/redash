@@ -1,6 +1,5 @@
 import moment from "moment";
 import { clientConfig } from "@/services/auth";
-import { ColumnType } from "@/lib/columnType";
 
 export const IntervalEnum = {
   NEVER: "Never",
@@ -193,7 +192,7 @@ export function join(arr) {
 
 export function formatColumnValue(value, columnType = null) {
   if (moment.isMoment(value)) {
-    if (columnType === ColumnType.DATE || columnType === "date") {
+    if (columnType === "date") {
       return formatDate(value);
     }
     return formatDateTime(value);

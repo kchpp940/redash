@@ -27,6 +27,7 @@ import HtmlContent from "@redash/viz/lib/components/HtmlContent";
 import { formatDateTime } from "@/lib/utils";
 import useImmutableCallback from "@/lib/hooks/useImmutableCallback";
 import { Query } from "@/services/query";
+import { adaptQueryError, adaptQueryResultError } from "@/services/error-adapter";
 import location from "@/services/location";
 import routes from "@/services/routes";
 
@@ -159,6 +160,7 @@ VisualizationEmbedFooter.defaultProps = {
 
 function VisualizationEmbed({ queryId, visualizationId, apiKey, onError }) {
   const [query, setQuery] = useState(null);
+  const [queryLoadError, setQueryLoadError] = useState(null);
   const [error, setError] = useState(null);
   const [refreshStartedAt, setRefreshStartedAt] = useState(null);
   const [queryResults, setQueryResults] = useState(null);
@@ -171,9 +173,16 @@ function VisualizationEmbed({ queryId, visualizationId, apiKey, onError }) {
       .then(result => {
         if (!isCancelled) {
           setQuery(result);
+          setQueryLoadError(null);
         }
       })
-      .catch(handleError);
+      .catch(err => {
+        if (!isCancelled) {
+          const adaptedError = adaptQueryError(err);
+          setQueryLoadError(adaptedError);
+        }
+        handleError(err);
+      });
 
     return () => {
       isCancelled = true;
@@ -188,9 +197,12 @@ function VisualizationEmbed({ queryId, visualizationId, apiKey, onError }) {
         .getQueryResultPromise()
         .then(result => {
           setQueryResults(result);
+          setError(null);
         })
         .catch(err => {
-          setError(err.getError());
+          setQueryResults(null);
+          const adaptedError = adaptQueryResultError(err);
+          setError(adaptedError);
         })
         .finally(() => setRefreshStartedAt(null));
     }
@@ -200,6 +212,16 @@ function VisualizationEmbed({ queryId, visualizationId, apiKey, onError }) {
     document.querySelector("body").classList.add("headless");
     refreshQueryResults();
   }, [refreshQueryResults]);
+
+  if (queryLoadError) {
+    return (
+      <div className="tile m-t-10 m-l-10 m-r-10 p-t-10 embed__vis">
+        <div className="col-md-12 query__vis">
+          <div className="alert alert-danger" data-test="ErrorMessage">{`Error: ${queryLoadError.message}`}</div>
+        </div>
+      </div>
+    );
+  }
 
   if (!query) {
     return null;
@@ -222,6 +244,8 @@ function VisualizationEmbed({ queryId, visualizationId, apiKey, onError }) {
     return null;
   }
 
+  const isInitialLoading = !error && !queryResults && !!refreshStartedAt;
+
   return (
     <div className="tile m-t-10 m-l-10 m-r-10 p-t-10 embed__vis" data-test="VisualizationEmbed">
       {!hideHeader && (
@@ -237,11 +261,11 @@ function VisualizationEmbed({ queryId, visualizationId, apiKey, onError }) {
             <Parameters parameters={query.getParametersDefs()} onValuesChange={refreshQueryResults} />
           </div>
         )}
-        {error && <div className="alert alert-danger" data-test="ErrorMessage">{`Error: ${error}`}</div>}
+        {error && <div className="alert alert-danger" data-test="ErrorMessage">{`Error: ${error.message}`}</div>}
         {!error && queryResults && (
           <VisualizationRenderer visualization={visualization} queryResult={queryResults} context="widget" />
         )}
-        {!queryResults && refreshStartedAt && (
+        {isInitialLoading && (
           <div className="d-flex justify-content-center">
             <div className="spinner">
               <i className="zmdi zmdi-refresh zmdi-hc-spin zmdi-hc-5x" aria-hidden="true" />

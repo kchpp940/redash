@@ -11,6 +11,7 @@ import DashboardGrid from "@/components/dashboards/DashboardGrid";
 import Filters from "@/components/Filters";
 
 import { Dashboard } from "@/services/dashboard";
+import { adaptDashboardError, ErrorType } from "@/services/error-adapter";
 import routes from "@/services/routes";
 
 import logoUrl from "@/assets/images/redash_icon_small.png";
@@ -69,21 +70,30 @@ class PublicDashboardPage extends React.Component {
   state = {
     loading: true,
     dashboard: null,
+    error: null,
   };
 
   componentDidMount() {
     Dashboard.getByToken({ token: this.props.token })
-      .then(dashboard => this.setState({ dashboard, loading: false }))
-      .catch(error => this.props.onError(error));
+      .then(dashboard => this.setState({ dashboard, loading: false, error: null }))
+      .catch(error => {
+        const adaptedError = adaptDashboardError(error);
+        this.setState({ loading: false, error: adaptedError });
+        this.props.onError(error);
+      });
   }
 
   render() {
-    const { loading, dashboard } = this.state;
+    const { loading, dashboard, error } = this.state;
     return (
       <div className="public-dashboard-page">
         {loading ? (
           <div className="container loading-message">
             <BigMessage className="" icon="fa-spinner fa-2x fa-pulse" message="Loading..." />
+          </div>
+        ) : error ? (
+          <div className="container loading-message">
+            <BigMessage icon="fa-exclamation-triangle" message={error.message} />
           </div>
         ) : (
           <PublicDashboard dashboard={dashboard} />
