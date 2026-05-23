@@ -1,16 +1,60 @@
+import { isEmpty } from "lodash";
 import React from "react";
 import PropTypes from "prop-types";
 
 import routeWithApiKeySession from "@/components/ApplicationArea/routeWithApiKeySession";
 import Link from "@/components/Link";
 import BigMessage from "@/components/BigMessage";
+import PageHeader from "@/components/PageHeader";
+import Parameters from "@/components/Parameters";
+import DashboardGrid from "@/components/dashboards/DashboardGrid";
+import Filters from "@/components/Filters";
+
 import { Dashboard } from "@/services/dashboard";
 import routes from "@/services/routes";
 
 import logoUrl from "@/assets/images/redash_icon_small.png";
-import PublicDashboard from "./PublicDashboard";
+
+import useDashboard from "./hooks/useDashboard";
 
 import "./PublicDashboardPage.less";
+
+function PublicDashboard({ dashboard }) {
+  const { globalParameters, filters, setFilters, refreshDashboard, loadWidget, refreshWidget } = useDashboard(
+    dashboard
+  );
+
+  return (
+    <div className="container p-t-10 p-b-20">
+      <PageHeader title={dashboard.name} />
+      {!isEmpty(globalParameters) && (
+        <div className="m-b-10 p-15 bg-white tiled">
+          <Parameters parameters={globalParameters} onValuesChange={refreshDashboard} />
+        </div>
+      )}
+      {!isEmpty(filters) && (
+        <div className="m-b-10 p-15 bg-white tiled">
+          <Filters filters={filters} onChange={setFilters} />
+        </div>
+      )}
+      <div id="dashboard-container">
+        <DashboardGrid
+          dashboard={dashboard}
+          widgets={dashboard.widgets}
+          filters={filters}
+          isEditing={false}
+          isPublic
+          onLoadWidget={loadWidget}
+          onRefreshWidget={refreshWidget}
+        />
+      </div>
+    </div>
+  );
+}
+
+PublicDashboard.propTypes = {
+  dashboard: PropTypes.object.isRequired, // eslint-disable-line react/forbid-prop-types
+};
 
 class PublicDashboardPage extends React.Component {
   static propTypes = {
@@ -42,7 +86,7 @@ class PublicDashboardPage extends React.Component {
             <BigMessage className="" icon="fa-spinner fa-2x fa-pulse" message="Loading..." />
           </div>
         ) : (
-          <PublicDashboard dashboard={dashboard} token={this.props.token} />
+          <PublicDashboard dashboard={dashboard} />
         )}
         <div id="footer">
           <div className="text-center">

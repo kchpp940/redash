@@ -20,9 +20,7 @@ import url from "@/services/url";
 import useImmutableCallback from "@/lib/hooks/useImmutableCallback";
 
 import useDashboard from "./hooks/useDashboard";
-import useDashboardFilterPresets from "./hooks/useDashboardFilterPresets";
 import DashboardHeader from "./components/DashboardHeader";
-import FilterPresetsManager from "./components/FilterPresetsManager";
 
 import "./DashboardPage.less";
 
@@ -89,19 +87,7 @@ function DashboardComponent(props) {
     refreshWidget,
     editingLayout,
     setGridDisabled,
-    canEditDashboard,
   } = dashboardConfiguration;
-
-  const {
-    presets,
-    loading: presetsLoading,
-    savePreset,
-    deletePreset,
-    applyPreset,
-    activePresetId,
-    activePresetName,
-    getPresetValidation,
-  } = useDashboardFilterPresets(dashboard);
 
   const [pageContainer, setPageContainer] = useState(null);
   const [bottomPanelStyles, setBottomPanelStyles] = useState({});
@@ -136,26 +122,11 @@ function DashboardComponent(props) {
       <DashboardHeader
         dashboardConfiguration={dashboardConfiguration}
         headerExtra={
-          <>
-            <DynamicComponent
-              name="Dashboard.HeaderExtra"
-              dashboard={dashboard}
-              dashboardConfiguration={dashboardConfiguration}
-            />
-            <FilterPresetsManager
-              presets={presets}
-              loading={presetsLoading}
-              onApply={applyPreset}
-              onSave={savePreset}
-              onDelete={deletePreset}
-              filters={filters}
-              globalParameters={globalParameters}
-              activePresetId={activePresetId}
-              activePresetName={activePresetName}
-              editable={canEditDashboard}
-              getPresetValidation={getPresetValidation}
-            />
-          </>
+          <DynamicComponent
+            name="Dashboard.HeaderExtra"
+            dashboard={dashboard}
+            dashboardConfiguration={dashboardConfiguration}
+          />
         }
       />
       {!isEmpty(globalParameters) && (

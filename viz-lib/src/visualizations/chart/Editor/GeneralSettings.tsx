@@ -160,10 +160,11 @@ export default function GeneralSettings({ options, data, onOptionsChange }: any)
           value={value}
           // @ts-expect-error ts-migrate(2322) FIXME: Type 'any' is not assignable to type 'never'.
           areAxesSwapped={options.swappedAxes}
-          // @ts-expect-error ts-migrate(2322) FIXME: Type 'unknown[]' is not assignable to type 'never'... Remove this comment to see the full error message
+          // @ts-expect-error ts-migrate(2322) FIXME: Type 'unknown[]' is not assignable to type 'never'... Remove this comment to the next line
           availableColumns={unusedColumns}
-          // @ts-expect-error ts-migrate(2322) FIXME: Type '(column: any, type: any) => void' is not ass... Remove this comment to see the full error message
+          // @ts-expect-error ts-migrate(2322) FIXME: Type '(column: any, type: any) => void' is not ass... Remove this comment to the next line
           onChange={handleColumnMappingChange}
+          columnProfiles={data.columnProfiles}
         />
       ))}
 

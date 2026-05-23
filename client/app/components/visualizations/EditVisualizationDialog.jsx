@@ -79,6 +79,7 @@ function EditVisualizationDialog({ dialog, visualization, query, queryResult }) 
     () => ({
       columns: data.columns,
       rows: filterData(data.rows, filters),
+      columnProfiles: data.columnProfiles,
     }),
     [data, filters]
   );

@@ -8,6 +8,7 @@ export default function ColumnsSettings({ options, onOptionsChange, data }: any)
       options={options}
       onOptionsChange={onOptionsChange}
       variant="table"
+      data={data}
     />
   );
 }

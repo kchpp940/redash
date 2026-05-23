@@ -6,3 +6,4 @@ export {
   getDefaultVisualization,
   newVisualization,
 } from "./visualizations/registeredVisualizations";
+export * from "./lib/columnProfile";

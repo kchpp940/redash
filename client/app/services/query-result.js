@@ -182,6 +182,11 @@ class QueryResult {
         }
       });
 
+      // NOTE: column profiles are computed lazily in useQueryResultData using
+      // computeColumnProfiles from @redash/viz/lib. We intentionally avoid
+      // computing them here so that the frontend bundle stays lean and the
+      // logic remains centralized in viz-lib.
+
       this.deferred.resolve(this);
     } else if (this.job.status === 3 || this.job.status === 2) {
       this.deferred.onStatusChange(ExecutionStatus.PROCESSING);
