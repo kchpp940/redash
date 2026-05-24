@@ -1,11 +1,11 @@
 import { map, maxBy, sortBy, toString } from "lodash";
 import moment from "moment";
-import { getFormatConfig } from "@/lib/formatConfig";
+import { visualizationsSettings } from "@/visualizations/visualizationsSettings";
 
 function stepValueToString(value: any) {
   if (moment.isMoment(value)) {
-    const config = getFormatConfig();
-    return value.format(config.dateTimeFormat);
+    const format = visualizationsSettings.dateTimeFormat || "DD/MM/YYYY HH:mm";
+    return value.format(format);
   }
   return toString(value);
 }

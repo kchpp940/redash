@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useMemo } from "react";
 import cx from "classnames";
 
 import routeWithUserSession from "@/components/ApplicationArea/routeWithUserSession";
@@ -9,10 +9,7 @@ import DynamicComponent from "@/components/DynamicComponent";
 import { QueryTagsControl } from "@/components/tags-control/TagsControl";
 import SchedulePhrase from "@/components/queries/SchedulePhrase";
 
-import { wrap as itemsList, ControllerType } from "@/components/items-list/ItemsList";
 import useItemsListExtraActions from "@/components/items-list/hooks/useItemsListExtraActions";
-import { ResourceItemsSource } from "@/components/items-list/classes/ItemsSource";
-import { UrlStateStorage } from "@/components/items-list/classes/StateStorage";
 
 import * as Sidebar from "@/components/items-list/components/Sidebar";
 import ItemsTable, { Columns } from "@/components/items-list/components/ItemsTable";
@@ -20,9 +17,12 @@ import ItemsTable, { Columns } from "@/components/items-list/components/ItemsTab
 import Layout from "@/components/layouts/ContentWithSidebar";
 
 import { Query } from "@/services/query";
+import { axios } from "@/services/axios";
 import { clientConfig, currentUser } from "@/services/auth";
-import location from "@/services/location";
 import routes from "@/services/routes";
+
+import { useListDataSource } from "@/hooks/listDataSource";
+import { useListUrlSync } from "@/hooks/useListUrlSync";
 
 import QueriesListEmptyState from "./QueriesListEmptyState";
 
@@ -91,37 +91,120 @@ function QueriesListExtraActions(props) {
   return <DynamicComponent name="QueriesList.Actions" {...props} />;
 }
 
-function QueriesList({ controller }) {
-  const controllerRef = useRef();
-  controllerRef.current = controller;
-
-  const updateSearch = useCallback(
-    (searchTemm) => {
-      controller.updateSearch(searchTemm, { isServerSideFTS: !clientConfig.multiByteSearchEnabled });
+function createItemsListController(listDataSource, extraParams) {
+  return {
+    ...listDataSource,
+    params: extraParams,
+    pageItems: listDataSource.items,
+    selectedTags: listDataSource.filters.selectedTags,
+    updateSelectedTags: listDataSource.updateTags,
+    searchTerm: listDataSource.filters.searchTerm,
+    orderByField: listDataSource.sort.field || undefined,
+    orderByReverse: listDataSource.sort.reverse,
+    toggleSorting: listDataSource.toggleSort,
+    setSorting: listDataSource.setSort,
+    page: listDataSource.pagination.page,
+    itemsPerPage: listDataSource.pagination.itemsPerPage,
+    totalItemsCount: listDataSource.pagination.totalCount,
+    updatePagination: ({ page, itemsPerPage }) => {
+      if (page !== undefined) {
+        listDataSource.updatePage(page);
+      }
+      if (itemsPerPage !== undefined) {
+        listDataSource.updateItemsPerPage(itemsPerPage);
+      }
     },
-    [controller]
+    handleError: (error) => {
+      console.error("List error:", error);
+    },
+  };
+}
+
+function QueriesList({ currentPage = "all", orderByField = "created_at", pageTitle = "Queries" }) {
+  const getEndpoint = useCallback(() => {
+    switch (currentPage) {
+      case "my":
+        return "api/queries/my";
+      case "favorites":
+        return "api/queries/favorites";
+      case "archive":
+        return "api/queries/archive";
+      default:
+        return "api/queries";
+    }
+  }, [currentPage]);
+
+  const listDataSource = useListDataSource({
+    fetchFn: (params) => axios.get(getEndpoint(), { params }),
+    processItem: (item) => new Query(item),
+    processResponse: (response) => ({
+      results: response?.results || [],
+      count: response?.count || 0,
+    }),
+    isServerSidePagination: true,
+    isServerSideFTS: !clientConfig.multiByteSearchEnabled,
+    defaultSort: {
+      field: orderByField || "created_at",
+      reverse: true,
+    },
+    extraParams: { pageKey: currentPage },
+  });
+
+  const controller = useMemo(
+    () =>
+      createItemsListController(listDataSource, {
+        currentPage,
+        pageTitle,
+      }),
+    [listDataSource, currentPage, pageTitle]
   );
 
-  useEffect(() => {
-    const unlistenLocationChanges = location.listen((unused, action) => {
-      const searchTerm = location.search.q || "";
-      if (action === "PUSH" && searchTerm !== controllerRef.current.searchTerm) {
-        updateSearch(searchTerm);
-      }
-    });
+  const updateSearch = useCallback(
+    (searchTerm) => {
+      listDataSource.updateSearch(searchTerm, { isServerSideFTS: !clientConfig.multiByteSearchEnabled });
+    },
+    [listDataSource]
+  );
 
-    return () => {
-      unlistenLocationChanges();
-    };
-  }, [updateSearch]);
+  const handleSyncFromUrl = useCallback(
+    (params) => {
+      if (params.searchTerm !== undefined) {
+        listDataSource.updateSearch(params.searchTerm, { isServerSideFTS: !clientConfig.multiByteSearchEnabled });
+      }
+      if (params.orderField !== undefined || params.orderReverse !== undefined) {
+        const field = params.orderField !== undefined ? params.orderField : listDataSource.sort.field;
+        const reverse = params.orderReverse !== undefined ? params.orderReverse : listDataSource.sort.reverse;
+        if (field) {
+          listDataSource.setSort(field, reverse);
+        }
+      }
+      if (params.page !== undefined) {
+        listDataSource.updatePage(params.page);
+      }
+      if (params.pageSize !== undefined) {
+        listDataSource.updateItemsPerPage(params.pageSize);
+      }
+    },
+    [listDataSource]
+  );
+
+  useListUrlSync({
+    page: listDataSource.pagination.page,
+    pageSize: listDataSource.pagination.itemsPerPage,
+    orderField: listDataSource.sort.field,
+    orderReverse: listDataSource.sort.reverse,
+    searchTerm: listDataSource.filters.searchTerm,
+    onSyncFromUrl: handleSyncFromUrl,
+  });
 
   let usedListColumns = listColumns;
-  if (controller.params.currentPage === "favorites") {
+  if (currentPage === "favorites") {
     usedListColumns = [
       ...usedListColumns,
       Columns.dateTime.sortable({ title: "Starred At", field: "starred_at", width: "1%" }),
     ];
   }
+
   const {
     areExtraActionsAvailable,
     listColumns: tableColumns,
@@ -133,7 +216,7 @@ function QueriesList({ controller }) {
     <div className="page-queries-list">
       <div className="container">
         <PageHeader
-          title={controller.params.pageTitle}
+          title={pageTitle}
           actions={
             currentUser.hasPermission("create_query") ? (
               <Link.Button block type="primary" href="queries/new">
@@ -148,18 +231,18 @@ function QueriesList({ controller }) {
             <Sidebar.SearchInput
               placeholder="Search Queries..."
               label="Search queries"
-              value={controller.searchTerm}
+              value={listDataSource.filters.searchTerm}
               onChange={updateSearch}
             />
-            <Sidebar.Menu items={sidebarMenu} selected={controller.params.currentPage} />
-            <Sidebar.Tags url="api/queries/tags" onChange={controller.updateSelectedTags} showUnselectAll />
+            <Sidebar.Menu items={sidebarMenu} selected={currentPage} />
+            <Sidebar.Tags url="api/queries/tags" onChange={listDataSource.updateTags} showUnselectAll />
           </Layout.Sidebar>
           <Layout.Content>
-            {controller.isLoaded && controller.isEmpty ? (
+            {listDataSource.isLoaded && listDataSource.isEmpty ? (
               <QueriesListEmptyState
-                page={controller.params.currentPage}
-                searchTerm={controller.searchTerm}
-                selectedTags={controller.selectedTags}
+                page={currentPage}
+                searchTerm={listDataSource.filters.searchTerm}
+                selectedTags={listDataSource.filters.selectedTags}
               />
             ) : (
               <React.Fragment>
@@ -168,21 +251,21 @@ function QueriesList({ controller }) {
                 </div>
                 <div className="bg-white tiled table-responsive">
                   <ItemsTable
-                    items={controller.pageItems}
-                    loading={!controller.isLoaded}
+                    items={listDataSource.items}
+                    loading={!listDataSource.isLoaded}
                     columns={tableColumns}
-                    orderByField={controller.orderByField}
-                    orderByReverse={controller.orderByReverse}
-                    toggleSorting={controller.toggleSorting}
-                    setSorting={controller.setSorting}
+                    orderByField={listDataSource.sort.field || undefined}
+                    orderByReverse={listDataSource.sort.reverse}
+                    toggleSorting={listDataSource.toggleSort}
+                    setSorting={listDataSource.setSort}
                   />
                   <Paginator
                     showPageSizeSelect
-                    totalCount={controller.totalItemsCount}
-                    pageSize={controller.itemsPerPage}
-                    onPageSizeChange={(itemsPerPage) => controller.updatePagination({ itemsPerPage })}
-                    page={controller.page}
-                    onChange={(page) => controller.updatePagination({ page })}
+                    totalCount={listDataSource.pagination.totalCount}
+                    pageSize={listDataSource.pagination.itemsPerPage}
+                    onPageSizeChange={(itemsPerPage) => listDataSource.updateItemsPerPage(itemsPerPage)}
+                    page={listDataSource.pagination.page}
+                    onChange={(page) => listDataSource.updatePage(page)}
                   />
                 </div>
               </React.Fragment>
@@ -194,35 +277,12 @@ function QueriesList({ controller }) {
   );
 }
 
-QueriesList.propTypes = {
-  controller: ControllerType.isRequired,
-};
-
-const QueriesListPage = itemsList(
-  QueriesList,
-  () =>
-    new ResourceItemsSource({
-      getResource({ params: { currentPage } }) {
-        return {
-          all: Query.query.bind(Query),
-          my: Query.myQueries.bind(Query),
-          favorites: Query.favorites.bind(Query),
-          archive: Query.archive.bind(Query),
-        }[currentPage];
-      },
-      getItemProcessor() {
-        return (item) => new Query(item);
-      },
-    }),
-  ({ ...props }) => new UrlStateStorage({ orderByField: props.orderByField ?? "created_at", orderByReverse: true })
-);
-
 routes.register(
   "Queries.List",
   routeWithUserSession({
     path: "/queries",
     title: "Queries",
-    render: (pageProps) => <QueriesListPage {...pageProps} currentPage="all" />,
+    render: (pageProps) => <QueriesList {...pageProps} currentPage="all" pageTitle="Queries" />,
   })
 );
 routes.register(
@@ -230,7 +290,9 @@ routes.register(
   routeWithUserSession({
     path: "/queries/favorites",
     title: "Favorite Queries",
-    render: (pageProps) => <QueriesListPage {...pageProps} currentPage="favorites" orderByField="starred_at" />,
+    render: (pageProps) => (
+      <QueriesList {...pageProps} currentPage="favorites" orderByField="starred_at" pageTitle="Favorite Queries" />
+    ),
   })
 );
 routes.register(
@@ -238,7 +300,7 @@ routes.register(
   routeWithUserSession({
     path: "/queries/archive",
     title: "Archived Queries",
-    render: (pageProps) => <QueriesListPage {...pageProps} currentPage="archive" />,
+    render: (pageProps) => <QueriesList {...pageProps} currentPage="archive" pageTitle="Archived Queries" />,
   })
 );
 routes.register(
@@ -246,6 +308,8 @@ routes.register(
   routeWithUserSession({
     path: "/queries/my",
     title: "My Queries",
-    render: (pageProps) => <QueriesListPage {...pageProps} currentPage="my" />,
+    render: (pageProps) => <QueriesList {...pageProps} currentPage="my" pageTitle="My Queries" />,
   })
 );
+
+export default QueriesList;

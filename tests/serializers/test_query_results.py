@@ -47,7 +47,7 @@ class DsvSerializationTest(BaseTestCase):
 
         self.assertEqual(rows[0]["bool"], "true")
         self.assertEqual(rows[1]["bool"], "false")
-        self.assertEqual(rows[2]["bool"], "null")
+        self.assertEqual(rows[2]["bool"], "")
 
     def test_serializes_datatime_with_correct_format(self):
         with self.app.test_request_context("/"):
@@ -56,10 +56,10 @@ class DsvSerializationTest(BaseTestCase):
 
         self.assertEqual(rows[0]["datetime"], "26/05/19 12:39")
         self.assertEqual(rows[1]["datetime"], "")
-        self.assertEqual(rows[2]["datetime"], "null")
+        self.assertEqual(rows[2]["datetime"], "")
         self.assertEqual(rows[0]["date"], "26/05/19")
         self.assertEqual(rows[1]["date"], "")
-        self.assertEqual(rows[2]["date"], "null")
+        self.assertEqual(rows[2]["date"], "")
 
     def test_serializes_datatime_as_is_in_case_of_error(self):
         with self.app.test_request_context("/"):
@@ -77,5 +77,5 @@ class DsvSerializationTest(BaseTestCase):
 
         self.assertEqual(rows[0]["datetime"], "26/05/19 12:39")
         self.assertEqual(rows[1]["bool"], "false")
-        self.assertEqual(rows[2]["date"], "null")
+        self.assertEqual(rows[2]["date"], "")
         self.assertEqual(rows[3]["datetime"], "459")
