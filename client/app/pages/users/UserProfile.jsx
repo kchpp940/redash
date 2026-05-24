@@ -4,7 +4,7 @@ import PropTypes from "prop-types";
 import routeWithUserSession from "@/components/ApplicationArea/routeWithUserSession";
 import EmailSettingsWarning from "@/components/EmailSettingsWarning";
 import DynamicComponent from "@/components/DynamicComponent";
-import LoadingState from "@/components/items-list/components/LoadingState";
+import LoadingState from "@/components/preview-state/LoadingState";
 import wrapSettingsTab from "@/components/SettingsWrapper";
 
 import User from "@/services/user";

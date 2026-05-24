@@ -11,6 +11,7 @@ import Visualization from "@/services/visualization";
 import recordEvent from "@/services/recordEvent";
 import useQueryResultData from "@/lib/useQueryResultData";
 import { useUniqueId } from "@/lib/hooks/useUniqueId";
+import { ExecutionStatus } from "@/services/query-result";
 import {
   registeredVisualizations,
   getDefaultVisualization,
@@ -18,8 +19,9 @@ import {
   VisualizationType,
 } from "@redash/viz/lib";
 import { Renderer, Editor } from "@/components/visualizations/visualizationComponents";
+import VisPreviewState, { isLoadingStatus } from "@/components/preview-state/VisPreviewState";
 
-import "./EditVisualizationDialog.less";
+import "@/components/preview-state/vis-edit-dialog.less";
 
 function updateQueryVisualizations(query, visualization) {
   const index = findIndex(query.visualizations, (v) => v.id === visualization.id);
@@ -221,15 +223,22 @@ function EditVisualizationDialog({ dialog, visualization, query, queryResult }) 
             Preview
           </label>
           <Filters filters={filters} onChange={setFilters} />
-          <div className="scrollbox" data-test="VisualizationPreview">
-            <Renderer
-              type={type}
-              data={filteredData}
-              options={options}
-              visualizationName={name}
-              onOptionsChange={onOptionsChanged}
-            />
-          </div>
+          <VisPreviewState
+            data={filteredData}
+            isLoading={isLoadingStatus(data.status)}
+            isError={data.status === ExecutionStatus.FAILED || !!data.error}
+            errorMessage={data.error}
+          >
+            <div className="scrollbox" data-test="VisualizationPreview">
+              <Renderer
+                type={type}
+                data={filteredData}
+                options={options}
+                visualizationName={name}
+                onOptionsChange={onOptionsChanged}
+              />
+            </div>
+          </VisPreviewState>
         </div>
       </div>
     </Modal>

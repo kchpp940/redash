@@ -1,11 +1,11 @@
 import React from "react";
 import BigMessage from "@/components/BigMessage";
+import { LIST_STATE_ICONS } from "@/components/preview-state/icons";
 
-// Default "loading" message for list pages
 export default function LoadingState(props) {
   return (
     <div className="text-center">
-      <BigMessage icon="fa-spinner fa-2x fa-pulse" message="Loading..." {...props} />
+      <BigMessage icon={LIST_STATE_ICONS.loading} message="Loading..." {...props} />
     </div>
   );
 }

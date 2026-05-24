@@ -12,8 +12,8 @@ import { wrap as itemsList, ControllerType } from "@/components/items-list/Items
 import { ResourceItemsSource } from "@/components/items-list/classes/ItemsSource";
 import { StateStorage } from "@/components/items-list/classes/StateStorage";
 
-import LoadingState from "@/components/items-list/components/LoadingState";
-import ItemsTable, { Columns } from "@/components/items-list/components/ItemsTable";
+import LoadingState from "@/components/preview-state/LoadingState";
+import ItemsTable, { Columns } from "@/components/preview-state/ItemsTable";
 import wrapSettingsTab from "@/components/SettingsWrapper";
 import PlainButton from "@/components/PlainButton";
 

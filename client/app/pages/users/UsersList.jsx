@@ -15,10 +15,10 @@ import { wrap as itemsList, ControllerType } from "@/components/items-list/Items
 import { ResourceItemsSource } from "@/components/items-list/classes/ItemsSource";
 import { UrlStateStorage } from "@/components/items-list/classes/StateStorage";
 
-import LoadingState from "@/components/items-list/components/LoadingState";
-import EmptyState from "@/components/items-list/components/EmptyState";
-import * as Sidebar from "@/components/items-list/components/Sidebar";
-import ItemsTable, { Columns } from "@/components/items-list/components/ItemsTable";
+import LoadingState from "@/components/preview-state/LoadingState";
+import EmptyState from "@/components/preview-state/EmptyState";
+import * as Sidebar from "@/components/preview-state/Sidebar";
+import ItemsTable, { Columns } from "@/components/preview-state/ItemsTable";
 
 import Layout from "@/components/layouts/ContentWithSidebar";
 import wrapSettingsTab from "@/components/SettingsWrapper";

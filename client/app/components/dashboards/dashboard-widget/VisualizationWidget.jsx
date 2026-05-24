@@ -19,7 +19,10 @@ import PlainButton from "@/components/PlainButton";
 import ExpandedWidgetDialog from "@/components/dashboards/ExpandedWidgetDialog";
 import EditParameterMappingsDialog from "@/components/dashboards/EditParameterMappingsDialog";
 import VisualizationRenderer from "@/components/visualizations/VisualizationRenderer";
+import VisPreviewState, { isLoadingStatus } from "@/components/preview-state/VisPreviewState";
+import { ExecutionStatus } from "@/services/query-result";
 
+import "@/components/preview-state/vis-edit-dialog.less";
 import Widget from "./Widget";
 
 function visualizationWidgetMenuOptions({ widget, canEditDashboard, onParametersEdit }) {
@@ -277,43 +280,35 @@ class VisualizationWidget extends React.Component {
     const { widget, filters } = this.props;
     const widgetQueryResult = widget.getQueryResult();
     const widgetStatus = widgetQueryResult && widgetQueryResult.getStatus();
-    switch (widgetStatus) {
-      case "failed":
-        return (
-          <div className="body-row-auto scrollbox">
-            {widgetQueryResult.getError() && (
-              <div className="alert alert-danger m-5">
-                Error running query: <strong>{widgetQueryResult.getError()}</strong>
-              </div>
-            )}
-          </div>
-        );
-      case "done":
-        return (
-          <div className="body-row-auto scrollbox">
-            <VisualizationRenderer
-              visualization={widget.visualization}
-              queryResult={widgetQueryResult}
-              filters={filters}
-              onFiltersChange={this.onLocalFiltersChange}
-              context="widget"
-            />
-          </div>
-        );
-      default:
-        return (
-          <div
-            className="body-row-auto spinner-container"
-            role="status"
-            aria-live="polite"
-            aria-relevant="additions removals">
-            <div className="spinner">
-              <i className="zmdi zmdi-refresh zmdi-hc-spin zmdi-hc-5x" aria-hidden="true" />
-              <span className="sr-only">Loading...</span>
-            </div>
-          </div>
-        );
-    }
+
+    const data = widgetQueryResult ? {
+      rows: widgetQueryResult.getData(),
+      columns: widgetQueryResult.getColumns(),
+    } : null;
+    const error = widgetQueryResult ? widgetQueryResult.getError() : null;
+
+    const isLoading = !widgetQueryResult || isLoadingStatus(widgetStatus);
+    const isError = widgetStatus === ExecutionStatus.FAILED || !!error;
+
+    return (
+      <VisPreviewState
+        data={data}
+        isLoading={isLoading}
+        isError={isError}
+        errorMessage={error}
+        className="body-row-auto"
+      >
+        <div className="scrollbox">
+          <VisualizationRenderer
+            visualization={widget.visualization}
+            queryResult={widgetQueryResult}
+            filters={filters}
+            onFiltersChange={this.onLocalFiltersChange}
+            context="widget"
+          />
+        </div>
+      </VisPreviewState>
+    );
   }
 
   render() {

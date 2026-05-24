@@ -14,8 +14,8 @@ import { wrap as itemsList, ControllerType } from "@/components/items-list/Items
 import { ItemsSource } from "@/components/items-list/classes/ItemsSource";
 import { StateStorage } from "@/components/items-list/classes/StateStorage";
 
-import LoadingState from "@/components/items-list/components/LoadingState";
-import ItemsTable, { Columns } from "@/components/items-list/components/ItemsTable";
+import LoadingState from "@/components/preview-state/LoadingState";
+import ItemsTable, { Columns } from "@/components/preview-state/ItemsTable";
 
 import { axios } from "@/services/axios";
 import { Query } from "@/services/query";

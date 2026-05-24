@@ -2,7 +2,7 @@ import { head, includes, trim, template, values } from "lodash";
 import React from "react";
 import PropTypes from "prop-types";
 
-import LoadingState from "@/components/items-list/components/LoadingState";
+import LoadingState from "@/components/preview-state/LoadingState";
 import routeWithUserSession from "@/components/ApplicationArea/routeWithUserSession";
 import navigateTo from "@/components/ApplicationArea/navigateTo";
 

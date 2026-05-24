@@ -14,8 +14,8 @@ import useItemsListExtraActions from "@/components/items-list/hooks/useItemsList
 import { ResourceItemsSource } from "@/components/items-list/classes/ItemsSource";
 import { UrlStateStorage } from "@/components/items-list/classes/StateStorage";
 
-import * as Sidebar from "@/components/items-list/components/Sidebar";
-import ItemsTable, { Columns } from "@/components/items-list/components/ItemsTable";
+import * as Sidebar from "@/components/preview-state/Sidebar";
+import ItemsTable, { Columns } from "@/components/preview-state/ItemsTable";
 
 import Layout from "@/components/layouts/ContentWithSidebar";
 
@@ -26,7 +26,7 @@ import routes from "@/services/routes";
 
 import QueriesListEmptyState from "./QueriesListEmptyState";
 
-import "./queries-list.css";
+import "@/components/preview-state/list-page.less";
 
 const sidebarMenu = [
   {

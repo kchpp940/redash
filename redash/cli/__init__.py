@@ -9,7 +9,6 @@ from redash import __version__, create_app, rq_redis_connection, settings
 from redash.cli import (
     data_sources,
     database,
-    diagnostics,
     groups,
     organization,
     queries,
@@ -43,7 +42,6 @@ manager.add_command(data_sources.manager, "ds")
 manager.add_command(organization.manager, "org")
 manager.add_command(queries.manager, "queries")
 manager.add_command(rq.manager, "rq")
-manager.add_command(diagnostics.manager, "diagnostics")
 manager.add_command(run_command, "runserver")
 
 

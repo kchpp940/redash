@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import PropTypes from "prop-types";
-import LoadingState from "@/components/items-list/components/LoadingState";
+import LoadingState from "@/components/preview-state/LoadingState";
 import { Query } from "@/services/query";
 import useImmutableCallback from "@/lib/hooks/useImmutableCallback";
 

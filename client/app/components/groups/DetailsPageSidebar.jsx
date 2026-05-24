@@ -3,7 +3,7 @@ import PropTypes from "prop-types";
 import Button from "antd/lib/button";
 import Divider from "antd/lib/divider";
 
-import * as Sidebar from "@/components/items-list/components/Sidebar";
+import * as Sidebar from "@/components/preview-state/Sidebar";
 import { ControllerType } from "@/components/items-list/ItemsList";
 import DeleteGroupButton from "./DeleteGroupButton";
 

@@ -10,7 +10,7 @@ import { ResourceItemsSource } from "@/components/items-list/classes/ItemsSource
 import { StateStorage } from "@/components/items-list/classes/StateStorage";
 import DynamicComponent from "@/components/DynamicComponent";
 
-import ItemsTable, { Columns } from "@/components/items-list/components/ItemsTable";
+import ItemsTable, { Columns } from "@/components/preview-state/ItemsTable";
 
 import Alert from "@/services/alert";
 import { currentUser } from "@/services/auth";

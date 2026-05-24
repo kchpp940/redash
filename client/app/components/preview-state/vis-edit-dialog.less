@@ -1,0 +1,31 @@
+.vis-preview-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  padding: 20px;
+
+  &.body-row-auto {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+}
+
+.edit-visualization-dialog {
+  @media (min-width: 992px) {
+    display: flex;
+    height: 100%;
+
+    .visualization-settings {
+      padding-right: 12px;
+      width: 40%;
+      overflow: auto;
+    }
+
+    .visualization-preview {
+      padding-left: 12px;
+      width: 60%;
+      overflow: auto;
+    }
+  }
+}

@@ -6,7 +6,7 @@ import Badge from "antd/lib/badge";
 import Card from "antd/lib/card";
 import Spin from "antd/lib/spin";
 import Table from "antd/lib/table";
-import { Columns } from "@/components/items-list/components/ItemsTable";
+import { Columns } from "@/components/preview-state/ItemsTable";
 
 // CounterCard
 

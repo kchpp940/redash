@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Input from "antd/lib/input";
 import Link from "@/components/Link";
 import PlainButton from "@/components/PlainButton";
-import EmptyState from "@/components/items-list/components/EmptyState";
+import EmptyState from "@/components/preview-state/EmptyState";
 
 import "./CardsList.less";
 
