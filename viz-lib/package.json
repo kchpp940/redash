@@ -2,19 +2,7 @@
   "name": "@redash/viz",
   "version": "1.0.0",
   "description": "Redash visualizations",
-  "main": "lib/index.js",
-  "types": "lib/index.d.ts",
-  "unpkg": "dist/redash-visualizations.js",
-  "jsdelivr": "dist/redash-visualizations.js",
-  "exports": {
-    ".": {
-      "types": "./lib/index.d.ts",
-      "import": "./lib/index.js",
-      "require": "./lib/index.js",
-      "default": "./lib/index.js"
-    },
-    "./package.json": "./package.json"
-  },
+  "main": "dist/redash-visualizations.js",
   "scripts": {
     "clean": "rm -rf lib dist",
     "type-check": "tsc --noEmit",

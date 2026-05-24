@@ -20,14 +20,10 @@ module.exports = {
     node: true,
   },
   rules: {
-    // allow debugger during development
     "no-debugger": process.env.NODE_ENV === "production" ? 2 : 0,
-    // Pre-existing patterns - anonymous default exports are used throughout
     "import/no-anonymous-default-export": "off",
-    // Some tests verify no-throw behavior without explicit assertions
     "jest/expect-expect": "off",
     "jsx-a11y/anchor-is-valid": [
-      // TMP
       "off",
       {
         components: ["Link"],
@@ -36,9 +32,9 @@ module.exports = {
     ],
     "jsx-a11y/no-redundant-roles": "error",
     "jsx-a11y/no-autofocus": "off",
-    "jsx-a11y/click-events-have-key-events": "off", // TMP
-    "jsx-a11y/no-static-element-interactions": "off", // TMP
-    "jsx-a11y/no-noninteractive-element-interactions": "off", // TMP
+    "jsx-a11y/click-events-have-key-events": "off",
+    "jsx-a11y/no-static-element-interactions": "off",
+    "jsx-a11y/no-noninteractive-element-interactions": "off",
     "no-console": ["warn", { allow: ["warn", "error"] }],
     "no-restricted-imports": [
       "error",
@@ -58,25 +54,18 @@ module.exports = {
   },
   overrides: [
     {
-      // Only run typescript-eslint on TS files
       files: ["*.ts", "*.tsx", ".*.ts", ".*.tsx"],
       extends: ["plugin:@typescript-eslint/recommended"],
       rules: {
-        // Do not require functions (especially react components) to have explicit returns
         "@typescript-eslint/explicit-function-return-type": "off",
-        // Do not require to type every import from a JS file to speed up development
         "@typescript-eslint/no-explicit-any": "off",
-        // Do not complain about useless contructors in declaration files
         "no-useless-constructor": "off",
         "@typescript-eslint/no-useless-constructor": "error",
-        // Many API fields and generated types use camelcase
         camelcase: "off",
-        // Allow {} type - used extensively in existing codebase
         "@typescript-eslint/ban-types": ["error", { types: { "{}": false } }],
       },
     },
     {
-      // Cypress test files
       files: ["**/cypress/**/*.js"],
       extends: ["plugin:cypress/recommended"],
       plugins: ["cypress", "chai-friendly"],
@@ -89,6 +78,42 @@ module.exports = {
         "func-names": ["error", "never"],
         "no-unused-expressions": "off",
         "chai-friendly/no-unused-expressions": "error",
+      },
+    },
+    {
+      files: ["client/app/pages/dashboards/hooks/*.{js,jsx,ts,tsx}"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: ["../components/*", "./components/*", "@/components/*"],
+                message: "hooks/ 不能 import components/，hooks 应保持纯逻辑，不依赖 UI 组件。请将 UI 相关逻辑移到组件层。",
+              },
+              {
+                group: ["../dialogs/*", "./dialogs/*"],
+                message: "hooks/ 不能 import dialogs/，对话框编排属于 UI 层。请在页面或组件层调用 dialog hook。",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["client/app/pages/dashboards/components/dashboard-edit/*.{js,jsx,ts,tsx}"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: ["../../DashboardPage", "../../PublicDashboardPage", "../../hooks/useDashboard"],
+                message: "components/dashboard-edit/ 不能反向 import 页面入口或主 hook，避免循环依赖。请通过 props 或 context 传递所需数据。",
+              },
+            ],
+          },
+        ],
       },
     },
   ],

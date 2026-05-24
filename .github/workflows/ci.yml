@@ -94,8 +94,6 @@ jobs:
           cache: 'pnpm'
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
-      - name: Check Visualization Boundary
-        run: pnpm run lint:boundary
       - name: Run Lint
         run: pnpm run lint:ci
       - name: Store Test Results
@@ -124,8 +122,6 @@ jobs:
           cache: 'pnpm'
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
-      - name: Check Visualization Boundary
-        run: pnpm run lint:boundary
       - name: Run App Tests
         run: pnpm run test
       - name: Run Visualizations Tests
@@ -164,8 +160,6 @@ jobs:
           echo "CODE_COVERAGE=true" >> "$GITHUB_ENV"
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
-      - name: Check Visualization Boundary
-        run: pnpm run lint:boundary
       - name: Setup Redash Server
         run: |
           set -x

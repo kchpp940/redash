@@ -1,10 +1,7 @@
 import { isEmpty, map } from "lodash";
 import React, { useState, useEffect } from "react";
 import PropTypes from "prop-types";
-import cx from "classnames";
 
-import Button from "antd/lib/button";
-import Checkbox from "antd/lib/checkbox";
 import routeWithUserSession from "@/components/ApplicationArea/routeWithUserSession";
 import DynamicComponent from "@/components/DynamicComponent";
 import DashboardGrid from "@/components/dashboards/DashboardGrid";
@@ -20,59 +17,22 @@ import url from "@/services/url";
 import useImmutableCallback from "@/lib/hooks/useImmutableCallback";
 
 import useDashboard from "./hooks/useDashboard";
+import useDashboardDialogs from "./dialogs/useDashboardDialogs";
 import DashboardHeader from "./components/DashboardHeader";
+import { DashboardSettings, AddWidgetContainer } from "./components/dashboard-edit";
 
 import "./DashboardPage.less";
 
-function DashboardSettings({ dashboardConfiguration }) {
-  const { dashboard, updateDashboard } = dashboardConfiguration;
-  return (
-    <div className="m-b-10 p-15 bg-white tiled">
-      <Checkbox
-        checked={!!dashboard.dashboard_filters_enabled}
-        onChange={({ target }) => updateDashboard({ dashboard_filters_enabled: target.checked })}
-        data-test="DashboardFiltersCheckbox"
-      >
-        Use Dashboard Level Filters
-      </Checkbox>
-    </div>
-  );
-}
-
-DashboardSettings.propTypes = {
-  dashboardConfiguration: PropTypes.object.isRequired, // eslint-disable-line react/forbid-prop-types
-};
-
-function AddWidgetContainer({ dashboardConfiguration, className, ...props }) {
-  const { showAddTextboxDialog, showAddWidgetDialog } = dashboardConfiguration;
-  return (
-    <div className={cx("add-widget-container", className)} {...props}>
-      <h2>
-        <i className="zmdi zmdi-widgets" aria-hidden="true" />
-        <span className="hidden-xs hidden-sm">
-          Widgets are individual query visualizations or text boxes you can place on your dashboard in various
-          arrangements.
-        </span>
-      </h2>
-      <div>
-        <Button className="m-r-15" onClick={showAddTextboxDialog} data-test="AddTextboxButton">
-          Add Textbox
-        </Button>
-        <Button type="primary" onClick={showAddWidgetDialog} data-test="AddWidgetButton">
-          Add Widget
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-AddWidgetContainer.propTypes = {
-  dashboardConfiguration: PropTypes.object.isRequired, // eslint-disable-line react/forbid-prop-types
-  className: PropTypes.string,
-};
-
 function DashboardComponent(props) {
-  const dashboardConfiguration = useDashboard(props.dashboard);
+  const dashboardState = useDashboard(props.dashboard);
+  const dialogActions = useDashboardDialogs({
+    dashboard: dashboardState.dashboard,
+    setDashboard: dashboardState.setDashboard,
+    hasOnlySafeQueries: dashboardState.hasOnlySafeQueries,
+  });
+
+  const dashboardConfiguration = { ...dashboardState, ...dialogActions };
+
   const {
     dashboard,
     filters,
@@ -91,7 +51,8 @@ function DashboardComponent(props) {
 
   const [pageContainer, setPageContainer] = useState(null);
   const [bottomPanelStyles, setBottomPanelStyles] = useState({});
-  const onParametersEdit = (parameters) => {
+
+  const onParametersEdit = parameters => {
     const paramOrder = map(parameters, "name");
     updateDashboard({ options: { ...dashboard.options, globalParamOrder: paramOrder } });
   };
@@ -110,7 +71,6 @@ function DashboardComponent(props) {
           });
         }
 
-        // reflow grid when container changes its size
         window.dispatchEvent(new Event("resize"));
       });
       return unobserve;
@@ -167,7 +127,7 @@ function DashboardComponent(props) {
 }
 
 DashboardComponent.propTypes = {
-  dashboard: PropTypes.object.isRequired, // eslint-disable-line react/forbid-prop-types
+  dashboard: PropTypes.object.isRequired,
 };
 
 function DashboardPage({ dashboardSlug, dashboardId, onError }) {
@@ -176,11 +136,10 @@ function DashboardPage({ dashboardSlug, dashboardId, onError }) {
 
   useEffect(() => {
     Dashboard.get({ id: dashboardId, slug: dashboardSlug })
-      .then((dashboardData) => {
+      .then(dashboardData => {
         recordEvent("view", "dashboard", dashboardData.id);
         setDashboard(dashboardData);
 
-        // if loaded by slug, update location url to use the id
         if (!dashboardId) {
           location.setPath(url.parse(dashboardData.url).pathname, true);
         }
@@ -203,12 +162,11 @@ DashboardPage.defaultProps = {
   onError: PropTypes.func,
 };
 
-// route kept for backward compatibility
 routes.register(
   "Dashboards.LegacyViewOrEdit",
   routeWithUserSession({
     path: "/dashboard/:dashboardSlug",
-    render: (pageProps) => <DashboardPage {...pageProps} />,
+    render: pageProps => <DashboardPage {...pageProps} />,
   })
 );
 
@@ -216,6 +174,6 @@ routes.register(
   "Dashboards.ViewOrEdit",
   routeWithUserSession({
     path: "/dashboards/:dashboardId([^-]+)(-.*)?",
-    render: (pageProps) => <DashboardPage {...pageProps} />,
+    render: pageProps => <DashboardPage {...pageProps} />,
   })
 );

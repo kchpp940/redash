@@ -11,14 +11,7 @@ export default function useLoadGeoJson(mapType: any) {
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    const mapData = get(visualizationsSettings, `choroplethAvailableMaps.${mapType}.data`, undefined);
     const mapUrl = get(visualizationsSettings, `choroplethAvailableMaps.${mapType}.url`, undefined);
-
-    if (isObject(mapData)) {
-      setGeoJson(mapData);
-      setIsLoading(false);
-      return;
-    }
 
     if (isString(mapUrl)) {
       setIsLoading(true);
@@ -27,7 +20,7 @@ export default function useLoadGeoJson(mapType: any) {
       const promise = cache.get(mapUrl, () => axios.get(mapUrl).catch(() => null));
       promise.then(({ data }: any) => {
         if (!cancelled) {
-          // @ts-expect-error ts-migrate(2345) FIXME: Argument of type 'object | null' is not assignable...
+          // @ts-expect-error ts-migrate(2345) FIXME: Argument of type 'object | null' is not assignable... Remove this comment to see the full error message
           setGeoJson(isObject(data) ? data : null);
           setIsLoading(false);
         }

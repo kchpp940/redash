@@ -19,7 +19,7 @@ import {
 import location from "@/services/location";
 import { cloneParameter } from "@/services/parameters";
 import dashboardGridOptions from "@/config/dashboard-grid-options";
-import { registeredVisualizations } from "@redash/viz";
+import { registeredVisualizations } from "@redash/viz/lib";
 import { Query } from "./query";
 
 export const WidgetTypeEnum = {

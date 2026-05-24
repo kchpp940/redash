@@ -131,7 +131,10 @@ Example:
 
 ```jsx
 import React from "react";
-import { Renderer, Editor, updateVisualizationsSettings, choroplethMaps } from "@redash/viz";
+import { Renderer, Editor, updateVisualizationsSettings } from "@redash/viz";
+
+import countriesDataUrl from "@redash/viz/lib/visualizations/choropleth/maps/countries.geo.json";
+import subdivJapanDataUrl from "@redash/viz/lib/visualizations/choropleth/maps/japan.prefectures.geo.json";
 
 function wrapComponentWithSettings(WrappedComponent) {
   return function VisualizationComponent(props) {
@@ -139,11 +142,11 @@ function wrapComponentWithSettings(WrappedComponent) {
       choroplethAvailableMaps: {
         countries: {
           name: "Countries",
-          data: choroplethMaps.countries,
+          url: countriesDataUrl,
         },
         subdiv_japan: {
           name: "Japan/Prefectures",
-          data: choroplethMaps.japanPrefectures,
+          url: subdivJapanDataUrl,
         },
       },
       dateFormat: "YYYY/MM/DD",
