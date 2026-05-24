@@ -1,12 +1,13 @@
-import { map, merge } from "lodash";
+import { map } from "lodash";
 import React from "react";
 import * as Grid from "antd/lib/grid";
 import { Section, Select, InputNumber, ControlLabel } from "@/components/visualizations/editor";
 import { EditorPropTypes } from "@/visualizations/prop-types";
+import { deepMerge } from "@/visualizations/shared/mergeOptions";
 
 export default function Editor({ options, data, onOptionsChange }: any) {
   const optionsChanged = (newOptions: any) => {
-    onOptionsChange(merge({}, options, newOptions));
+    onOptionsChange(deepMerge({}, options, newOptions));
   };
 
   return (

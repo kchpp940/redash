@@ -16,6 +16,7 @@ import {
   getDefaultVisualization,
   newVisualization,
   VisualizationType,
+  diffFromDefaults,
 } from "@redash/viz/lib";
 import { Renderer, Editor } from "@/components/visualizations/visualizationComponents";
 
@@ -130,7 +131,9 @@ function EditVisualizationDialog({ dialog, visualization, query, queryResult }) 
 
   function save() {
     setSaveInProgress(true);
-    let visualizationOptions = options;
+    const config = registeredVisualizations[type];
+    const fullDefaults = config.getOptions({}, data);
+    let visualizationOptions = diffFromDefaults(fullDefaults, options);
     if (type === "TABLE") {
       visualizationOptions = omit(visualizationOptions, ["paginationSize"]);
     }

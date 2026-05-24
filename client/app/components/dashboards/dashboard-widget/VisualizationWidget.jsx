@@ -276,56 +276,51 @@ class VisualizationWidget extends React.Component {
   renderVisualization() {
     const { widget, filters } = this.props;
     const widgetQueryResult = widget.getQueryResult();
-    if (widgetQueryResult && widgetQueryResult.isFailed()) {
-      return (
-        <div className="body-row-auto scrollbox">
-          {widgetQueryResult.getError() && (
-            <div className="alert alert-danger m-5">
-              Error running query: <strong>{widgetQueryResult.getError()}</strong>
+    const widgetStatus = widgetQueryResult && widgetQueryResult.getStatus();
+    switch (widgetStatus) {
+      case "failed":
+        return (
+          <div className="body-row-auto scrollbox">
+            {widgetQueryResult.getError() && (
+              <div className="alert alert-danger m-5">
+                Error running query: <strong>{widgetQueryResult.getError()}</strong>
+              </div>
+            )}
+          </div>
+        );
+      case "done":
+        return (
+          <div className="body-row-auto scrollbox">
+            <VisualizationRenderer
+              visualization={widget.visualization}
+              queryResult={widgetQueryResult}
+              filters={filters}
+              onFiltersChange={this.onLocalFiltersChange}
+              context="widget"
+            />
+          </div>
+        );
+      default:
+        return (
+          <div
+            className="body-row-auto spinner-container"
+            role="status"
+            aria-live="polite"
+            aria-relevant="additions removals">
+            <div className="spinner">
+              <i className="zmdi zmdi-refresh zmdi-hc-spin zmdi-hc-5x" aria-hidden="true" />
+              <span className="sr-only">Loading...</span>
             </div>
-          )}
-        </div>
-      );
+          </div>
+        );
     }
-    if (widgetQueryResult && widgetQueryResult.isCancelled()) {
-      return (
-        <div className="body-row-auto scrollbox">
-          <div className="alert alert-warning m-5">Query cancelled.</div>
-        </div>
-      );
-    }
-    if (widgetQueryResult && widgetQueryResult.isDone()) {
-      return (
-        <div className="body-row-auto scrollbox">
-          <VisualizationRenderer
-            visualization={widget.visualization}
-            queryResult={widgetQueryResult}
-            filters={filters}
-            onFiltersChange={this.onLocalFiltersChange}
-            context="widget"
-          />
-        </div>
-      );
-    }
-    return (
-      <div
-        className="body-row-auto spinner-container"
-        role="status"
-        aria-live="polite"
-        aria-relevant="additions removals">
-        <div className="spinner">
-          <i className="zmdi zmdi-refresh zmdi-hc-spin zmdi-hc-5x" aria-hidden="true" />
-          <span className="sr-only">Loading...</span>
-        </div>
-      </div>
-    );
   }
 
   render() {
     const { widget, isLoading, isPublic, canEdit, isEditing, onRefresh } = this.props;
     const { localParameters } = this.state;
     const widgetQueryResult = widget.getQueryResult();
-    const isRefreshing = isLoading && !!(widgetQueryResult && !widgetQueryResult.isTerminal());
+    const isRefreshing = isLoading && !!(widgetQueryResult && widgetQueryResult.getStatus());
     const onParametersEdit = parameters => {
       const paramOrder = map(parameters, "name");
       widget.options.paramOrder = paramOrder;

@@ -23,7 +23,7 @@ import location from "@/services/location";
 
 import { Parameter, createParameter } from "./parameters";
 import { currentUser } from "./auth";
-import QueryResult, { ExecutionState } from "./query-result";
+import QueryResult from "./query-result";
 import localOptions from "@/lib/localOptions";
 
 Mustache.escape = identity; // do not html-escape values
@@ -341,10 +341,9 @@ class Parameters {
 }
 
 export class QueryResultError {
-  constructor(errorMessage, { cancelled = false } = {}) {
+  constructor(errorMessage) {
     this.errorMessage = errorMessage;
     this.updatedAt = moment.utc();
-    this.cancelled = cancelled;
   }
 
   getUpdatedAt() {
@@ -361,35 +360,7 @@ export class QueryResultError {
 
   // eslint-disable-next-line class-methods-use-this
   getStatus() {
-    return this.cancelled ? "cancelled" : "failed";
-  }
-
-  getState() {
-    return this.cancelled ? ExecutionState.CANCELLED : ExecutionState.FAILED;
-  }
-
-  // eslint-disable-next-line class-methods-use-this
-  isFailed() {
-    return !this.cancelled;
-  }
-
-  isCancelled() {
-    return this.cancelled;
-  }
-
-  // eslint-disable-next-line class-methods-use-this
-  isDone() {
-    return false;
-  }
-
-  // eslint-disable-next-line class-methods-use-this
-  isTerminal() {
-    return true;
-  }
-
-  // eslint-disable-next-line class-methods-use-this
-  isInProgress() {
-    return false;
+    return "failed";
   }
 
   // eslint-disable-next-line class-methods-use-this

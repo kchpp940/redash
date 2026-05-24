@@ -1,6 +1,7 @@
-import { isEqual, omit, merge } from "lodash";
+import { isEqual, omit } from "lodash";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { RendererPropTypes } from "@/visualizations/prop-types";
+import { deepMerge } from "@/visualizations/shared/mergeOptions";
 
 import prepareData from "./prepareData";
 import initMap from "./initMap";
@@ -53,7 +54,7 @@ export default function Renderer({ data, options, onOptionsChange }: any) {
     if (map && onOptionsChange) {
       // @ts-expect-error ts-migrate(2531) FIXME: Object is possibly 'null'.
       map.onBoundsChange = (bounds: any) => {
-        onOptionsChange(merge({}, options, { bounds }));
+        onOptionsChange(deepMerge({}, options, { bounds }));
       };
     }
   }, [map, options, onOptionsChange]);

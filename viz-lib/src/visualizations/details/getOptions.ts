@@ -1,17 +1,17 @@
-import _ from "lodash";
-import {
-  getDefaultFormatOptions,
-  getColumnsOptions,
-} from "@/visualizations/shared/columnUtils";
+import { mergeOptions } from "@/visualizations/shared/mergeOptions";
 
 const DEFAULT_OPTIONS = {};
 
+export { DEFAULT_OPTIONS };
 
 export default function getOptions(options: any, { columns }: any) {
-  options = { ...DEFAULT_OPTIONS, ...options };
-  options.columns = _.map(getColumnsOptions(columns, options.columns, { alignContent: "left" }), col => ({
-    ...getDefaultFormatOptions(col),
-    ...col,
-  }));
-  return options;
+  return mergeOptions({
+    defaults: DEFAULT_OPTIONS,
+    options,
+    context: { columns },
+    columnsField: "columns",
+    columnsConfig: {
+      alignContent: "left",
+    },
+  });
 }

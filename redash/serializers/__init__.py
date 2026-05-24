@@ -290,28 +290,6 @@ class DashboardSerializer(Serializer):
         return result
 
 
-def _job_state(job, error, result):
-    """
-    Compute the canonical state of a query execution job.
-
-    The returned state is a stable, user-friendly string shared between the
-    backend and the frontend. It is intentionally a subset of the raw RQ
-    ``JobStatus`` values, collapsing transient RQ states (deferred / scheduled)
-    into ``pending`` and treating cancelled executions as ``cancelled`` rather
-    than the generic ``failed`` state.
-    """
-    if error or isinstance(result, Exception) or (isinstance(result, dict) and "error" in result):
-        return "failed"
-    if job.is_cancelled:
-        return "cancelled"
-    status = job.get_status()
-    if status == JobStatus.FINISHED:
-        return "success"
-    if status == JobStatus.STARTED:
-        return "started"
-    return "pending"
-
-
 def serialize_job(job):
     # TODO: this is mapping to the old Job class statuses. Need to update the client side and remove this
     STATUSES = {
@@ -351,7 +329,6 @@ def serialize_job(job):
             "id": job.id,
             "updated_at": updated_at,
             "status": status,
-            "state": _job_state(job, error, result),
             "error": error,
             "result": result,
             "query_result_id": query_result_id,

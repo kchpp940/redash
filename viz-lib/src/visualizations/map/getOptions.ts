@@ -1,4 +1,4 @@
-import { merge } from "lodash";
+import { mergeOptions } from "@/visualizations/shared/mergeOptions";
 
 export type LeafletBaseIconType = "marker" | "rectangle" | "circle" | "rectangle-dot" | "circle-dot" | "doughnut";
 export interface MapOptionsType {
@@ -49,14 +49,22 @@ const DEFAULT_OPTIONS: MapOptionsType = {
   },
 };
 
+export { DEFAULT_OPTIONS };
+
 export default function getOptions(options: MapOptionsType) {
-  options = merge({}, DEFAULT_OPTIONS, options);
-  options.mapTileUrl = options.mapTileUrl || DEFAULT_OPTIONS.mapTileUrl;
+  return mergeOptions({
+    defaults: DEFAULT_OPTIONS,
+    options,
+    postMerge: (result) => {
+      // Backward compatibility
+      if (result.classify === "none") {
+        result.classify = null;
+      }
 
-  // Backward compatibility
-  if (options.classify === "none") {
-    options.classify = null;
-  }
+      // Fallback for empty mapTileUrl (might be saved as empty string from Editor)
+      result.mapTileUrl = result.mapTileUrl || DEFAULT_OPTIONS.mapTileUrl;
 
-  return options;
+      return result;
+    },
+  });
 }

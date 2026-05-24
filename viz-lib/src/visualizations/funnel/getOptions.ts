@@ -1,4 +1,5 @@
-import { isFinite, map, merge, includes } from "lodash";
+import { isFinite, map, includes } from "lodash";
+import { mergeOptions } from "@/visualizations/shared/mergeOptions";
 
 const DEFAULT_OPTIONS = {
   stepCol: { colName: null, displayAs: "Steps" },
@@ -11,32 +12,38 @@ const DEFAULT_OPTIONS = {
   percentFormat: "0[.]00%",
 };
 
+export { DEFAULT_OPTIONS };
+
 export default function getOptions(options: any, { columns }: any) {
-  options = merge({}, DEFAULT_OPTIONS, options);
+  return mergeOptions({
+    defaults: DEFAULT_OPTIONS,
+    options,
+    context: { columns },
+    postMerge: (result, ctx) => {
+      const availableColumns = map(ctx?.columns, (c: any) => c.name);
+      if (!includes(availableColumns, result.stepCol.colName)) {
+        result.stepCol.colName = null;
+      }
+      if (!includes(availableColumns, result.valueCol.colName)) {
+        result.valueCol.colName = null;
+      }
+      if (!includes(availableColumns, result.sortKeyCol.colName)) {
+        result.sortKeyCol.colName = null;
+      }
 
-  // Validate
-  const availableColumns = map(columns, c => c.name);
-  if (!includes(availableColumns, options.stepCol.colName)) {
-    options.stepCol.colName = null;
-  }
-  if (!includes(availableColumns, options.valueCol.colName)) {
-    options.valueCol.colName = null;
-  }
-  if (!includes(availableColumns, options.sortKeyCol.colName)) {
-    options.sortKeyCol.colName = null;
-  }
+      if (!isFinite(result.itemsLimit)) {
+        result.itemsLimit = DEFAULT_OPTIONS.itemsLimit;
+      }
+      if (result.itemsLimit < 2) {
+        result.itemsLimit = 2;
+      }
 
-  if (!isFinite(options.itemsLimit)) {
-    options.itemsLimit = DEFAULT_OPTIONS.itemsLimit;
-  }
-  if (options.itemsLimit < 2) {
-    options.itemsLimit = 2;
-  }
+      if (result.autoSort) {
+        result.sortKeyCol.colName = result.valueCol.colName;
+        result.sortKeyCol.reverse = true;
+      }
 
-  if (options.autoSort) {
-    options.sortKeyCol.colName = options.valueCol.colName;
-    options.sortKeyCol.reverse = true;
-  }
-
-  return options;
+      return result;
+    },
+  });
 }
