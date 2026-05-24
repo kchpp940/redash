@@ -16,7 +16,6 @@ import useFullscreenHandler from "../../../lib/hooks/useFullscreenHandler";
 import useRefreshRateHandler from "./useRefreshRateHandler";
 import useEditModeHandler from "./useEditModeHandler";
 import useDuplicateDashboard from "./useDuplicateDashboard";
-import useDashboardParamState from "./useDashboardParamState";
 import { policy } from "@/services/policy";
 
 export { DashboardStatusEnum } from "./useEditModeHandler";
@@ -41,6 +40,7 @@ function useDashboard(dashboardData) {
   const [filters, setFilters] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
   const [gridDisabled, setGridDisabled] = useState(false);
+  const globalParameters = useMemo(() => dashboard.getParametersDefs(), [dashboard]);
   const canEditDashboard = !dashboard.is_archived && policy.canEdit(dashboard);
   const isDashboardOwnerOrAdmin = useMemo(
     () =>
@@ -101,9 +101,12 @@ function useDashboard(dashboardData) {
   }, [dashboard, updateDashboard]);
 
   const loadWidget = useCallback((widget, forceRefresh = false) => {
+    widget.getParametersDefs(); // Force widget to read parameters values from URL
+    setDashboard((currentDashboard) => extend({}, currentDashboard));
     return widget
       .load(forceRefresh)
       .catch((error) => {
+        // QueryResultErrors are expected
         if (error instanceof QueryResultError) {
           return;
         }
@@ -151,90 +154,20 @@ function useDashboard(dashboardData) {
     [refreshing, loadDashboard]
   );
 
-  const paramState = useDashboardParamState({
-    dashboard,
-    filters,
-    setFilters,
-    loadDashboard,
-  });
-
-  // Keep a live ref so saveDashboardParameters always reads the latest param values
-  // even across re-renders where paramState identity changes.
-  const paramStateRef = useRef();
-  paramStateRef.current = paramState;
-
   const saveDashboardParameters = useCallback(() => {
-    const liveParamState = paramStateRef.current;
-    const saveableParams = liveParamState
-      ? liveParamState.getParamValuesForSave()
-      : [];
     const currentDashboard = dashboardRef.current;
 
     return updateDashboard({
       options: {
         ...currentDashboard.options,
-        parameters: saveableParams,
+        parameters: map(globalParameters, (p) => p.toSaveableObject()),
       },
     }).catch((error) => {
       console.error("Failed to persist parameter values:", error);
       notification.error("Parameter values could not be saved. Your changes may not be persisted.");
       throw error;
     });
-  }, [updateDashboard]);
-
-  // Keep dashboard.options.parameters in sync with current param values locally,
-  // so that any subsequent updateDashboard call (name/tags/published/etc.) will
-  // include the latest parameter values automatically.
-  const syncDashboardParameters = useCallback(() => {
-    const liveParamState = paramStateRef.current;
-    if (!liveParamState) {
-      return;
-    }
-    const saveableParams = liveParamState.getParamValuesForSave();
-    setDashboard((currentDashboard) => {
-      const prevParams = (currentDashboard.options && currentDashboard.options.parameters) || [];
-      if (prevParams.length === saveableParams.length) {
-        const identical = prevParams.every(
-          (p, i) => saveableParams[i] && p.name === saveableParams[i].name && p.value === saveableParams[i].value
-        );
-        if (identical) {
-          return currentDashboard;
-        }
-      }
-      return extend({}, currentDashboard, {
-        options: extend({}, currentDashboard.options, { parameters: saveableParams }),
-      });
-    });
-  }, []);
-
-  // Keep a widget's options.paramOrder in sync within the dashboard state,
-  // so that after reordering local parameters, the ordering persists across
-  // edits without needing a full dashboard reload.
-  const syncWidgetParamOrder = useCallback((widget, paramOrder) => {
-    if (!widget || widget.id === undefined) {
-      return;
-    }
-    setDashboard((currentDashboard) => {
-      const widgetIdx = currentDashboard.widgets.findIndex((w) => w.id === widget.id);
-      if (widgetIdx < 0) {
-        return currentDashboard;
-      }
-      const targetWidget = currentDashboard.widgets[widgetIdx];
-      if (
-        targetWidget.options &&
-        Array.isArray(targetWidget.options.paramOrder) &&
-        targetWidget.options.paramOrder.length === paramOrder.length &&
-        targetWidget.options.paramOrder.every((v, i) => v === paramOrder[i])
-      ) {
-        return currentDashboard;
-      }
-      const nextWidgets = [...currentDashboard.widgets];
-      nextWidgets[widgetIdx] = extend({}, targetWidget, {
-        options: extend({}, targetWidget.options, { paramOrder }),
-      });
-      return extend({}, currentDashboard, { widgets: nextWidgets });
-    });
-  }, []);
+  }, [globalParameters, updateDashboard]);
 
   const archiveDashboard = useCallback(() => {
     recordEvent("archive", "dashboard", dashboard.id);
@@ -302,7 +235,7 @@ function useDashboard(dashboardData) {
 
   return {
     dashboard,
-    globalParameters: paramState.globalParameters,
+    globalParameters,
     refreshing,
     filters,
     setFilters,
@@ -321,8 +254,6 @@ function useDashboard(dashboardData) {
     disableRefreshRate,
     ...editModeHandler,
     saveDashboardParameters,
-    syncDashboardParameters,
-    syncWidgetParamOrder,
     gridDisabled,
     setGridDisabled,
     fullscreen,
@@ -333,7 +264,6 @@ function useDashboard(dashboardData) {
     managePermissions,
     isDuplicating,
     duplicateDashboard,
-    paramState,
   };
 }
 

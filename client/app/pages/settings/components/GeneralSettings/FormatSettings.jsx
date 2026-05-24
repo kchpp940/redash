@@ -2,6 +2,7 @@ import React from "react";
 import { SettingsEditorPropTypes, SettingsEditorDefaultProps } from "../prop-types";
 import Form from "antd/lib/form";
 import Select from "antd/lib/select";
+import Input from "antd/lib/input";
 import Skeleton from "antd/lib/skeleton";
 import DynamicComponent from "@/components/DynamicComponent";
 import { clientConfig } from "@/services/auth";
@@ -39,6 +40,39 @@ export default function FormatSettings(props) {
               <Select.Option key={timeFormat}>{timeFormat}</Select.Option>
             ))}
           </Select>
+        )}
+      </Form.Item>
+      <Form.Item label="Null Value Display">
+        {loading ? (
+          <Skeleton.Input style={{ width: 300 }} active />
+        ) : (
+          <Input
+            value={values.null_value}
+            onChange={event => onChange({ null_value: event.target.value })}
+            data-test="NullValueInput"
+          />
+        )}
+      </Form.Item>
+      <Form.Item label="Boolean Value for false">
+        {loading ? (
+          <Skeleton.Input style={{ width: 300 }} active />
+        ) : (
+          <Input
+            value={values.boolean_false_value}
+            onChange={event => onChange({ boolean_false_value: event.target.value })}
+            data-test="BooleanFalseValueInput"
+          />
+        )}
+      </Form.Item>
+      <Form.Item label="Boolean Value for true">
+        {loading ? (
+          <Skeleton.Input style={{ width: 300 }} active />
+        ) : (
+          <Input
+            value={values.boolean_true_value}
+            onChange={event => onChange({ boolean_true_value: event.target.value })}
+            data-test="BooleanTrueValueInput"
+          />
         )}
       </Form.Item>
     </DynamicComponent>

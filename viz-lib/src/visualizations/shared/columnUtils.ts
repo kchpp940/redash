@@ -1,5 +1,6 @@
 import _ from "lodash";
 import { visualizationsSettings } from "@/visualizations/visualizationsSettings";
+import { getFormatConfig, getNumberFormatForType, getDateTimeFormatForType } from "@/lib/formatConfig";
 
 const filterTypes = ["filter", "multi-filter", "multiFilter"];
 
@@ -39,7 +40,6 @@ export function getDefaultColumnsOptions(columns: any, extraFields = {}) {
   };
 
   const defaultFields = {
-    // `string` cell options
     allowHTML: false,
     highlightLinks: false,
   };
@@ -60,21 +60,12 @@ export function getDefaultColumnsOptions(columns: any, extraFields = {}) {
 }
 
 export function getDefaultFormatOptions(column: any) {
-  const dateTimeFormat = {
-    date: visualizationsSettings.dateFormat || "DD/MM/YYYY",
-    datetime: visualizationsSettings.dateTimeFormat || "DD/MM/YYYY HH:mm",
-  };
-  const numberFormat = {
-    integer: visualizationsSettings.integerFormat || "0,0",
-    float: visualizationsSettings.floatFormat || "0,0.00",
-  };
+  const config = getFormatConfig();
   return {
-    // @ts-expect-error ts-migrate(7053) FIXME: Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
-    dateTimeFormat: dateTimeFormat[column.type],
-    // @ts-expect-error ts-migrate(7053) FIXME: Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
-    numberFormat: numberFormat[column.type],
-    nullValue: visualizationsSettings.nullValue,
-    booleanValues: visualizationsSettings.booleanValues || ["false", "true"],
+    dateTimeFormat: getDateTimeFormatForType(column.type) || config.dateTimeFormat,
+    numberFormat: getNumberFormatForType(column.type) || config.floatFormat,
+    nullValue: config.nullValue,
+    booleanValues: config.booleanValues,
     // `image` cell options
     imageUrlTemplate: "{{ @ }}",
     imageTitleTemplate: "{{ @ }}",

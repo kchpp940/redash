@@ -1,5 +1,5 @@
 import moment from "moment";
-import { visualizationsSettings } from "@/visualizations/visualizationsSettings";
+import { getFormatConfig } from "@/lib/formatConfig";
 
 function formatDateTime(value: any) {
   if (!value) {
@@ -11,7 +11,8 @@ function formatDateTime(value: any) {
     return "-";
   }
 
-  return parsed.format(visualizationsSettings.dateTimeFormat);
+  const config = getFormatConfig();
+  return parsed.format(config.dateTimeFormat);
 }
 
 function formatDate(value: any) {
@@ -24,7 +25,8 @@ function formatDate(value: any) {
     return "-";
   }
 
-  return parsed.format(visualizationsSettings.dateFormat);
+  const config = getFormatConfig();
+  return parsed.format(config.dateFormat);
 }
 
 export function formatColumnValue(value: any, columnType = null) {
@@ -36,7 +38,8 @@ export function formatColumnValue(value: any, columnType = null) {
   }
 
   if (typeof value === "boolean") {
-    return value.toString();
+    const config = getFormatConfig();
+    return config.booleanValues[value ? 1 : 0];
   }
 
   return value;

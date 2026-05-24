@@ -1,5 +1,5 @@
 import { merge } from "lodash";
-import { visualizationsSettings } from "@/visualizations/visualizationsSettings";
+import { getFormatConfig } from "@/lib/formatConfig";
 
 const DEFAULT_OPTIONS = {
   globalSeriesType: "column",
@@ -23,7 +23,7 @@ const DEFAULT_OPTIONS = {
   // showDataLabels: false, // depends on chart type
   numberFormat: "0,0[.]00000",
   percentFormat: "0[.]00%",
-  // dateTimeFormat: 'DD/MM/YYYY HH:mm', // will be set from visualizationsSettings
+  // dateTimeFormat: 'DD/MM/YYYY HH:mm', // will be set from formatConfig
   textFormat: "", // default: combination of {{ @@yPercent }} ({{ @@y }} ± {{ @@yError }})
 
   enableLink: false,
@@ -34,12 +34,13 @@ const DEFAULT_OPTIONS = {
 };
 
 export default function getOptions(options: any) {
+  const config = getFormatConfig();
   const result = merge(
     {},
     DEFAULT_OPTIONS,
     {
       showDataLabels: options.globalSeriesType === "pie",
-      dateTimeFormat: visualizationsSettings.dateTimeFormat,
+      dateTimeFormat: config.dateTimeFormat,
     },
     options
   );

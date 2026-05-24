@@ -3,6 +3,7 @@ import routes from "@/services/routes";
 import Router from "./Router";
 import handleNavigationIntent from "./handleNavigationIntent";
 import ErrorMessage from "./ErrorMessage";
+import { FormatConfigProvider } from "@redash/viz/lib";
 
 export default function ApplicationArea() {
   const [currentRoute, setCurrentRoute] = useState(null);
@@ -40,5 +41,9 @@ export default function ApplicationArea() {
     return <ErrorMessage error={unhandledError} />;
   }
 
-  return <Router routes={routes.items} onRouteChange={setCurrentRoute} />;
+  return (
+    <FormatConfigProvider>
+      <Router routes={routes.items} onRouteChange={setCurrentRoute} />
+    </FormatConfigProvider>
+  );
 }

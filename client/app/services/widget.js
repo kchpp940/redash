@@ -214,20 +214,17 @@ class Widget {
     return mappingType === Widget.MappingType.StaticValue;
   }
 
-  resolveParameters({ urlSearch, savedValues } = {}) {
+  getParametersDefs() {
     const mappings = this.getParameterMappings();
-    const params = this.getQuery() ? this.getQuery().getParametersDefs(false) : [];
-    const effectiveUrlSearch = urlSearch !== undefined ? urlSearch : location.search;
+    // textboxes does not have query
+    const params = this.getQuery() ? this.getQuery().getParametersDefs() : [];
 
-    return map(
-      filter(params, (param) => {
-        const mapping = mappings[param.name];
-        if (!mapping) {
-          return false;
-        }
-        return mapping.type === Widget.MappingType.WidgetLevel || mapping.type === Widget.MappingType.StaticValue;
-      }),
-      (param) => {
+    const queryParams = location.search;
+
+    const localTypes = [Widget.MappingType.WidgetLevel, Widget.MappingType.StaticValue];
+    const localParameters = map(
+      filter(params, param => localTypes.indexOf(mappings[param.name].type) >= 0),
+      param => {
         const mapping = mappings[param.name];
         const result = cloneParameter(param);
         result.title = mapping.title || param.title;
@@ -236,18 +233,12 @@ class Widget {
         if (mapping.type === Widget.MappingType.StaticValue) {
           result.setValue(mapping.value);
         } else {
-          if (savedValues && Object.prototype.hasOwnProperty.call(savedValues, param.name)) {
-            result.setValue(savedValues[param.name]);
-          }
-          result.fromUrlParams(effectiveUrlSearch);
+          result.fromUrlParams(queryParams);
         }
         return result;
       }
     );
-  }
 
-  getParametersDefs(options = {}) {
-    const localParameters = this.resolveParameters(options);
     // order widget params using paramOrder
     return sortBy(localParameters, param =>
       includes(this.options.paramOrder, param.name)

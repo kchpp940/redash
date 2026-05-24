@@ -1,5 +1,5 @@
-import { isEmpty } from "lodash";
-import React, { useState, useEffect, useCallback } from "react";
+import { isEmpty, map } from "lodash";
+import React, { useState, useEffect } from "react";
 import PropTypes from "prop-types";
 import cx from "classnames";
 
@@ -87,50 +87,13 @@ function DashboardComponent(props) {
     refreshWidget,
     editingLayout,
     setGridDisabled,
-    paramState,
-    syncDashboardParameters,
-    syncWidgetParamOrder,
   } = dashboardConfiguration;
 
   const [pageContainer, setPageContainer] = useState(null);
   const [bottomPanelStyles, setBottomPanelStyles] = useState({});
   const onParametersEdit = (parameters) => {
-    const nextOptions = paramState.updateGlobalParamOrder(parameters);
-    updateDashboard({ options: nextOptions });
-  };
-
-  // Wrapper that both saves to backend and keeps local state in sync
-  // so parameter ordering survives without a full dashboard reload.
-  const handleWidgetParametersEdit = useCallback(
-    (widget, parameters) => {
-      if (!widget) {
-        return;
-      }
-      const paramOrder = parameters.map((p) => p.name);
-      // sync local state first for immediate UI consistency
-      if (syncWidgetParamOrder) {
-        syncWidgetParamOrder(widget, paramOrder);
-      }
-      // then persist to backend
-      if (paramState && paramState.updateWidgetParamOrder) {
-        return paramState.updateWidgetParamOrder(widget, parameters);
-      }
-      return Promise.resolve();
-    },
-    [paramState, syncWidgetParamOrder]
-  );
-
-  const handleValuesChange = (updatedParameters) => {
-    if (paramState && paramState.syncUrlWithParameters) {
-      paramState.syncUrlWithParameters(globalParameters);
-    }
-    // Mirror current param values into dashboard.options.parameters locally so
-    // that any subsequent updateDashboard (name/tags/published/etc.) includes
-    // the latest parameter values automatically.
-    if (syncDashboardParameters) {
-      syncDashboardParameters();
-    }
-    refreshDashboard(updatedParameters);
+    const paramOrder = map(parameters, "name");
+    updateDashboard({ options: { ...dashboard.options, globalParamOrder: paramOrder } });
   };
 
   useEffect(() => {
@@ -170,10 +133,9 @@ function DashboardComponent(props) {
         <div className="dashboard-parameters m-b-10 p-15 bg-white tiled" data-test="DashboardParameters">
           <Parameters
             parameters={globalParameters}
-            onValuesChange={handleValuesChange}
+            onValuesChange={refreshDashboard}
             sortable={editingLayout}
             onParametersEdit={onParametersEdit}
-            disableUrlUpdate
           />
         </div>
       )}
@@ -195,9 +157,6 @@ function DashboardComponent(props) {
           onRefreshWidget={refreshWidget}
           onRemoveWidget={removeWidget}
           onParameterMappingsChange={loadDashboard}
-          getWidgetParameters={paramState.getWidgetParameters}
-          onWidgetParametersEdit={handleWidgetParametersEdit}
-          disableWidgetUrlUpdate
         />
       </div>
       {editingLayout && (

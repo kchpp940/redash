@@ -4,6 +4,24 @@ import recordEvent from "@/services/recordEvent";
 import OrgSettings from "@/services/organizationSettings";
 import useImmutableCallback from "@/lib/hooks/useImmutableCallback";
 import { updateClientConfig } from "@/services/auth";
+import { updateFormatConfig, syncFormatConfigFromSettings } from "@redash/viz/lib";
+
+function parseBooleanValues(booleanValuesStr) {
+  if (!booleanValuesStr || typeof booleanValuesStr !== "string") {
+    return { boolean_false_value: "false", boolean_true_value: "true" };
+  }
+  const parts = booleanValuesStr.split(",");
+  return {
+    boolean_false_value: parts[0] || "false",
+    boolean_true_value: parts[1] || "true",
+  };
+}
+
+function serializeBooleanValues(currentValues) {
+  const falseVal = currentValues.boolean_false_value != null ? currentValues.boolean_false_value : "false";
+  const trueVal = currentValues.boolean_true_value != null ? currentValues.boolean_true_value : "true";
+  return `${falseVal},${trueVal}`;
+}
 
 export default function useOrganizationSettings({ onError }) {
   const [settings, setSettings] = useState({});
@@ -22,8 +40,12 @@ export default function useOrganizationSettings({ onError }) {
       .then(response => {
         if (!isCancelled) {
           const settings = get(response, "settings");
-          setSettings(settings);
-          setCurrentValues({ ...settings });
+          const parsed = {
+            ...settings,
+            ...parseBooleanValues(settings.boolean_values),
+          };
+          setSettings(parsed);
+          setCurrentValues({ ...parsed });
           setIsLoading(false);
         }
       })
@@ -45,16 +67,38 @@ export default function useOrganizationSettings({ onError }) {
   const handleSubmit = useCallback(() => {
     if (!isSaving) {
       setIsSaving(true);
-      OrgSettings.save(currentValues)
+
+      const toSave = { ...currentValues };
+      toSave.boolean_values = serializeBooleanValues(currentValues);
+      delete toSave.boolean_false_value;
+      delete toSave.boolean_true_value;
+
+      OrgSettings.save(toSave)
         .then(response => {
           const settings = get(response, "settings");
-          setSettings(settings);
-          setCurrentValues({ ...settings });
+          const parsed = {
+            ...settings,
+            ...parseBooleanValues(settings.boolean_values),
+          };
+          setSettings(parsed);
+          setCurrentValues({ ...parsed });
           updateClientConfig({
             dateFormat: currentValues.date_format,
             timeFormat: currentValues.time_format,
             dateTimeFormat: `${currentValues.date_format} ${currentValues.time_format}`,
+            nullValue: currentValues.null_value,
+            booleanValues: [currentValues.boolean_false_value || "false", currentValues.boolean_true_value || "true"],
           });
+
+          updateFormatConfig({
+            dateFormat: currentValues.date_format,
+            dateTimeFormat: `${currentValues.date_format} ${currentValues.time_format}`,
+            integerFormat: currentValues.integer_format,
+            floatFormat: currentValues.float_format,
+            nullValue: currentValues.null_value,
+            booleanValues: [currentValues.boolean_false_value || "false", currentValues.boolean_true_value || "true"],
+          });
+          syncFormatConfigFromSettings();
         })
         .catch(handleError)
         .finally(() => setIsSaving(false));

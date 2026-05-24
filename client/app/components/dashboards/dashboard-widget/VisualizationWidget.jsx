@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import PropTypes from "prop-types";
-import { compact, isEmpty, invoke } from "lodash";
+import { compact, isEmpty, invoke, map } from "lodash";
 import { markdown } from "markdown";
 import cx from "classnames";
 import Menu from "antd/lib/menu";
@@ -94,7 +94,6 @@ function VisualizationWidgetHeader({
   isEditing,
   onParametersUpdate,
   onParametersEdit,
-  disableUrlUpdate,
 }) {
   const canViewQuery = currentUser.hasPermission("view_query");
 
@@ -121,7 +120,6 @@ function VisualizationWidgetHeader({
             appendSortableToParent={false}
             onValuesChange={onParametersUpdate}
             onParametersEdit={onParametersEdit}
-            disableUrlUpdate={disableUrlUpdate}
           />
         </div>
       )}
@@ -136,7 +134,6 @@ VisualizationWidgetHeader.propTypes = {
   isEditing: PropTypes.bool,
   onParametersUpdate: PropTypes.func,
   onParametersEdit: PropTypes.func,
-  disableUrlUpdate: PropTypes.bool,
 };
 
 VisualizationWidgetHeader.defaultProps = {
@@ -145,7 +142,6 @@ VisualizationWidgetHeader.defaultProps = {
   onParametersEdit: () => {},
   isEditing: false,
   parameters: [],
-  disableUrlUpdate: false,
 };
 
 function VisualizationWidgetFooter({ widget, isPublic, onRefresh, onExpand }) {
@@ -225,9 +221,6 @@ class VisualizationWidget extends React.Component {
     onRefresh: PropTypes.func,
     onDelete: PropTypes.func,
     onParameterMappingsChange: PropTypes.func,
-    onWidgetParametersEdit: PropTypes.func,
-    localParameters: PropTypes.arrayOf(PropTypes.object),
-    disableUrlUpdate: PropTypes.bool,
   };
 
   static defaultProps = {
@@ -240,14 +233,12 @@ class VisualizationWidget extends React.Component {
     onRefresh: () => {},
     onDelete: () => {},
     onParameterMappingsChange: () => {},
-    onWidgetParametersEdit: null,
-    localParameters: undefined,
-    disableUrlUpdate: false,
   };
 
   constructor(props) {
     super(props);
     this.state = {
+      localParameters: props.widget.getLocalParameters(),
       localFilters: props.filters,
     };
   }
@@ -273,10 +264,12 @@ class VisualizationWidget extends React.Component {
       dashboard,
       widget,
     }).onClose(valuesChanged => {
+      // refresh widget if any parameter value has been updated
       if (valuesChanged) {
         onRefresh();
       }
       onParameterMappingsChange();
+      this.setState({ localParameters: widget.getLocalParameters() });
     });
   };
 
@@ -324,27 +317,15 @@ class VisualizationWidget extends React.Component {
   }
 
   render() {
-    const {
-      widget,
-      isLoading,
-      isPublic,
-      canEdit,
-      isEditing,
-      onRefresh,
-      onWidgetParametersEdit,
-      localParameters,
-      disableUrlUpdate,
-    } = this.props;
+    const { widget, isLoading, isPublic, canEdit, isEditing, onRefresh } = this.props;
+    const { localParameters } = this.state;
     const widgetQueryResult = widget.getQueryResult();
     const isRefreshing = isLoading && !!(widgetQueryResult && widgetQueryResult.getStatus());
-    const onParametersEdit = onWidgetParametersEdit
-      ? parameters => onWidgetParametersEdit(widget, parameters)
-      : undefined;
-
-    // Backward compatibility: if localParameters is not passed from control layer,
-    // compute locally. This keeps the component working outside of the dashboard.
-    const resolvedLocalParameters =
-      localParameters !== undefined ? localParameters : widget.getLocalParameters();
+    const onParametersEdit = parameters => {
+      const paramOrder = map(parameters, "name");
+      widget.options.paramOrder = paramOrder;
+      widget.save("options", { paramOrder });
+    };
 
     return (
       <Widget
@@ -359,11 +340,10 @@ class VisualizationWidget extends React.Component {
           <VisualizationWidgetHeader
             widget={widget}
             refreshStartedAt={isRefreshing ? widget.refreshStartedAt : null}
-            parameters={resolvedLocalParameters}
+            parameters={localParameters}
             isEditing={isEditing}
             onParametersUpdate={onRefresh}
             onParametersEdit={onParametersEdit}
-            disableUrlUpdate={disableUrlUpdate}
           />
         }
         footer={

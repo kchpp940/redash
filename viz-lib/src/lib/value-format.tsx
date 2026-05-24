@@ -4,7 +4,7 @@ import moment from "moment/moment";
 import numeral from "numeral";
 import { isString, isArray, isUndefined, isFinite, isNil, toString } from "lodash";
 import { visualizationsSettings } from "@/visualizations/visualizationsSettings";
-
+import { getFormatConfig } from "@/lib/formatConfig";
 
 numeral.options.scalePercentBy100 = false;
 
@@ -14,14 +14,15 @@ const urlPattern = /(^|[\s\n]|<br\/?>)((?:https?|ftp):\/\/[\-A-Z0-9+\u0026\u2019
 const hasOwnProperty = Object.prototype.hasOwnProperty;
 
 function NullValueComponent() {
-  return <span className="display-as-null">{visualizationsSettings.nullValue}</span>;
+  const config = getFormatConfig();
+  return <span className="display-as-null">{config.nullValue}</span>;
 }
 
 export function createTextFormatter(highlightLinks: any) {
   if (highlightLinks) {
     return (value: any) => {
       if (value === null) {
-        return <NullValueComponent/>
+        return <NullValueComponent />;
       }
       if (isString(value)) {
         const Link = visualizationsSettings.LinkComponent;
@@ -37,7 +38,7 @@ export function createTextFormatter(highlightLinks: any) {
       return toString(value);
     };
   }
-  return (value: any) => value === null ? <NullValueComponent/> : toString(value);
+  return (value: any) => (value === null ? <NullValueComponent /> : toString(value));
 }
 
 function toMoment(value: any) {
@@ -47,7 +48,6 @@ function toMoment(value: any) {
   if (isFinite(value)) {
     return moment(value);
   }
-  // same as default `moment(value)`, but avoid fallback to `new Date()`
   return moment(toString(value), [moment.ISO_8601, moment.RFC_2822]);
 }
 
@@ -55,22 +55,21 @@ export function createDateTimeFormatter(format: any) {
   if (isString(format) && format !== "") {
     return (value: any) => {
       if (value === null) {
-        return <NullValueComponent/>;
+        return <NullValueComponent />;
       }
       const wrapped = toMoment(value);
       return wrapped.isValid() ? wrapped.format(format) : toString(value);
     };
   }
-  return (value: any) => value === null ? <NullValueComponent/> : toString(value);
+  return (value: any) => (value === null ? <NullValueComponent /> : toString(value));
 }
 
 export function createBooleanFormatter(values: any) {
   if (isArray(values)) {
     if (values.length >= 2) {
-      // Both `true` and `false` specified
       return (value: any) => {
         if (value === null) {
-          return <NullValueComponent/>;
+          return <NullValueComponent />;
         }
         if (isNil(value)) {
           return "";
@@ -78,35 +77,35 @@ export function createBooleanFormatter(values: any) {
         return "" + values[value ? 1 : 0];
       };
     } else if (values.length === 1) {
-      // Only `true`
       return (value: any) => (value ? values[0] : "");
     }
   }
+  const config = getFormatConfig();
   return (value: any) => {
     if (value === null) {
-      return <NullValueComponent/>;
+      return <NullValueComponent />;
     }
     if (isNil(value)) {
       return "";
     }
-    return value ? "true" : "false";
+    return config.booleanValues[value ? 1 : 0];
   };
 }
 
 export function createNumberFormatter(format: any, canReturnHTMLElement: boolean = false) {
   if (isString(format) && format !== "") {
-    const n = numeral(0); // cache `numeral` instance
+    const n = numeral(0);
     return (value: any) => {
-        if (canReturnHTMLElement && value === null) {
-            return <NullValueComponent/>;
-        }
-        if (value === "" || value === null) {
-            return "";
-        }
-        return n.set(value).format(format);
-    }
+      if (canReturnHTMLElement && value === null) {
+        return <NullValueComponent />;
+      }
+      if (value === "" || value === null) {
+        return "";
+      }
+      return n.set(value).format(format);
+    };
   }
-  return (value: any) => (canReturnHTMLElement && value === null) ? <NullValueComponent/> : toString(value);
+  return (value: any) => (canReturnHTMLElement && value === null ? <NullValueComponent /> : toString(value));
 }
 
 export function formatSimpleTemplate(str: any, data: any) {
@@ -120,3 +119,5 @@ export function formatSimpleTemplate(str: any, data: any) {
     return match;
   });
 }
+
+export { NullValueComponent as _NullValueComponent };
