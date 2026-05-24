@@ -1,11 +1,11 @@
+import { merge } from "lodash";
 import React from "react";
 import { Section, Switch } from "@/components/visualizations/editor";
 import { EditorPropTypes } from "@/visualizations/prop-types";
-import { deepMerge } from "@/visualizations/shared/mergeOptions";
 
 export default function Editor({ options, onOptionsChange }: any) {
   const updateOptions = (updates: any) => {
-    onOptionsChange(deepMerge({}, options, updates));
+    onOptionsChange(merge({}, options, updates));
   };
 
   return (

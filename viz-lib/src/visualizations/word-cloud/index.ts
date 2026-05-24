@@ -1,4 +1,4 @@
-import { mergeOptions } from "@/visualizations/shared/mergeOptions";
+import { merge } from "lodash";
 
 import Renderer from "./Renderer";
 import Editor from "./Editor";
@@ -10,17 +10,10 @@ const DEFAULT_OPTIONS = {
   wordCountLimit: { min: null, max: null },
 };
 
-export { DEFAULT_OPTIONS };
-
 export default {
   type: "WORD_CLOUD",
   name: "Word Cloud",
-  defaults: DEFAULT_OPTIONS,
-  getOptions: (options: any) =>
-    mergeOptions({
-      defaults: DEFAULT_OPTIONS,
-      options,
-    }),
+  getOptions: (options: any) => merge({}, DEFAULT_OPTIONS, options),
   Renderer,
   Editor,
 

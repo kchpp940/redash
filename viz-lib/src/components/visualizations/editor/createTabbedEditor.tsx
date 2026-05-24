@@ -1,29 +1,12 @@
-import { isFunction, map, filter } from "lodash";
+import { isFunction, map, filter, extend, merge } from "lodash";
 import React from "react";
 import Tabs from "antd/lib/tabs";
 import { EditorPropTypes } from "@/visualizations/prop-types";
-import { deepMerge, deepMergeWithReplace } from "@/visualizations/shared/mergeOptions";
 
-/**
- * Update strategies used by TabbedEditor when partial editor updates arrive.
- *
- * All strategies now route through the unified deepMerge layer:
- *   - `replace`     : completely replace the options object
- *   - `deepMerge`   : deep merge (objects recursed, arrays replaced)
- *   - `withReplace` : factory returning a deepMerge that replaces whitelisted
- *                     top-level keys entirely (for flat dict-style fields like
- *                     `columnMapping` where stale keys must be purged)
- *
- * The old `shallowMerge` (lodash `extend`) has been removed — it bypassed the
- * unified rules and produced inconsistent behaviour for top-level arrays and
- * nested configurations. Any field that genuinely needs top-level replacement
- * should be listed in the `withReplace` whitelist.
- */
 export const UpdateOptionsStrategy = {
-  replace: (existingOptions: any, newOptions: any) => deepMerge({}, newOptions),
-  deepMerge: (existingOptions: any, newOptions: any) => deepMerge({}, existingOptions, newOptions),
-  withReplace: (replaceKeys: string[]) => (existingOptions: any, newOptions: any) =>
-    deepMergeWithReplace(replaceKeys)({}, existingOptions, newOptions),
+  replace: (existingOptions: any, newOptions: any) => merge({}, newOptions),
+  shallowMerge: (existingOptions: any, newOptions: any) => extend({}, existingOptions, newOptions),
+  deepMerge: (existingOptions: any, newOptions: any) => merge({}, existingOptions, newOptions),
 };
 
 /*

@@ -6,4 +6,3 @@ export {
   getDefaultVisualization,
   newVisualization,
 } from "./visualizations/registeredVisualizations";
-export { deepMerge, deepMergeWithReplace, diffFromDefaults } from "./visualizations/shared/mergeOptions";

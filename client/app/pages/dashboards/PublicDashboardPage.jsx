@@ -20,16 +20,21 @@ import useDashboard from "./hooks/useDashboard";
 import "./PublicDashboardPage.less";
 
 function PublicDashboard({ dashboard }) {
-  const { globalParameters, filters, setFilters, refreshDashboard, loadWidget, refreshWidget } = useDashboard(
-    dashboard
-  );
+  const { globalParameters, filters, setFilters, refreshDashboard, loadWidget, refreshWidget, paramState } =
+    useDashboard(dashboard);
 
+  const handleValuesChange = (updatedParameters) => {
+    if (paramState && paramState.syncUrlWithParameters) {
+      paramState.syncUrlWithParameters(globalParameters);
+    }
+    refreshDashboard(updatedParameters);
+  };
   return (
     <div className="container p-t-10 p-b-20">
       <PageHeader title={dashboard.name} />
       {!isEmpty(globalParameters) && (
         <div className="m-b-10 p-15 bg-white tiled">
-          <Parameters parameters={globalParameters} onValuesChange={refreshDashboard} />
+          <Parameters parameters={globalParameters} onValuesChange={handleValuesChange} disableUrlUpdate />
         </div>
       )}
       {!isEmpty(filters) && (
@@ -46,6 +51,8 @@ function PublicDashboard({ dashboard }) {
           isPublic
           onLoadWidget={loadWidget}
           onRefreshWidget={refreshWidget}
+          getWidgetParameters={paramState.getWidgetParameters}
+          disableWidgetUrlUpdate
         />
       </div>
     </div>

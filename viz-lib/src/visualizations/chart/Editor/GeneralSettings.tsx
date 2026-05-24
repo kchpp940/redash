@@ -103,7 +103,7 @@ export default function GeneralSettings({ options, data, onOptionsChange }: any)
       ...mappedColumns,
       [type]: column,
     });
-    onOptionsChange({ columnMapping }, UpdateOptionsStrategy.withReplace(["columnMapping"]));
+    onOptionsChange({ columnMapping }, UpdateOptionsStrategy.shallowMerge);
   }
 
   function handleLegendPlacementChange(value: any) {

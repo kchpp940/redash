@@ -1,4 +1,4 @@
-import { mergeOptions } from "@/visualizations/shared/mergeOptions";
+import { merge } from "lodash";
 import ColorPalette from "@/visualizations/ColorPalette";
 
 const DEFAULT_OPTIONS = {
@@ -27,11 +27,6 @@ const DEFAULT_OPTIONS = {
   },
 };
 
-export { DEFAULT_OPTIONS };
-
 export default function getOptions(options: any) {
-  return mergeOptions({
-    defaults: DEFAULT_OPTIONS,
-    options,
-  });
+  return merge({}, DEFAULT_OPTIONS, options);
 }

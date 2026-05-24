@@ -1,5 +1,3 @@
-import { mergeOptions } from "@/visualizations/shared/mergeOptions";
-
 import Renderer from "./Renderer";
 import Editor from "./Editor";
 
@@ -14,17 +12,13 @@ const DEFAULT_OPTIONS = {
   tooltipFormat: "0,0.000", // TODO: Show in editor
 };
 
-export { DEFAULT_OPTIONS };
-
 export default {
   type: "COUNTER",
   name: "Counter",
-  defaults: DEFAULT_OPTIONS,
-  getOptions: (options: any) =>
-    mergeOptions({
-      defaults: DEFAULT_OPTIONS,
-      options,
-    }),
+  getOptions: (options: any) => ({
+    ...DEFAULT_OPTIONS,
+    ...options,
+  }),
   Renderer,
   Editor,
 

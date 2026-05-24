@@ -41,11 +41,14 @@ const DashboardWidget = React.memo(
     onRefreshWidget,
     onRemoveWidget,
     onParameterMappingsChange,
+    onWidgetParametersEdit,
     isEditing,
     canEdit,
     isPublic,
     isLoading,
     filters,
+    localParameters,
+    disableUrlUpdate,
   }) {
     const { type } = widget;
     const onLoad = () => onLoadWidget(widget);
@@ -66,6 +69,9 @@ const DashboardWidget = React.memo(
           onRefresh={onRefresh}
           onDelete={onDelete}
           onParameterMappingsChange={onParameterMappingsChange}
+          onWidgetParametersEdit={onWidgetParametersEdit}
+          localParameters={localParameters}
+          disableUrlUpdate={disableUrlUpdate}
         />
       );
     }
@@ -80,7 +86,9 @@ const DashboardWidget = React.memo(
     prevProps.isPublic === nextProps.isPublic &&
     prevProps.isLoading === nextProps.isLoading &&
     prevProps.filters === nextProps.filters &&
-    prevProps.isEditing === nextProps.isEditing
+    prevProps.isEditing === nextProps.isEditing &&
+    prevProps.localParameters === nextProps.localParameters &&
+    prevProps.disableUrlUpdate === nextProps.disableUrlUpdate
 );
 
 class DashboardGrid extends React.Component {
@@ -96,6 +104,9 @@ class DashboardGrid extends React.Component {
     onRemoveWidget: PropTypes.func,
     onLayoutChange: PropTypes.func,
     onParameterMappingsChange: PropTypes.func,
+    onWidgetParametersEdit: PropTypes.func,
+    getWidgetParameters: PropTypes.func,
+    disableWidgetUrlUpdate: PropTypes.bool,
   };
 
   static defaultProps = {
@@ -107,6 +118,9 @@ class DashboardGrid extends React.Component {
     onLayoutChange: () => {},
     onBreakpointChange: () => {},
     onParameterMappingsChange: () => {},
+    onWidgetParametersEdit: null,
+    getWidgetParameters: null,
+    disableWidgetUrlUpdate: false,
   };
 
   static normalizeFrom(widget) {
@@ -231,6 +245,9 @@ class DashboardGrid extends React.Component {
       onRefreshWidget,
       onRemoveWidget,
       onParameterMappingsChange,
+      onWidgetParametersEdit,
+      getWidgetParameters,
+      disableWidgetUrlUpdate,
       filters,
       dashboard,
       isPublic,
@@ -276,6 +293,13 @@ class DashboardGrid extends React.Component {
                 onRefreshWidget={onRefreshWidget}
                 onRemoveWidget={onRemoveWidget}
                 onParameterMappingsChange={onParameterMappingsChange}
+                onWidgetParametersEdit={onWidgetParametersEdit}
+                disableUrlUpdate={disableWidgetUrlUpdate}
+                localParameters={
+                  getWidgetParameters && typeof getWidgetParameters === "function"
+                    ? getWidgetParameters(widget)
+                    : undefined
+                }
               />
             </div>
           ))}

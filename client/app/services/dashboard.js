@@ -187,10 +187,28 @@ Dashboard.prototype.canEdit = function canEdit() {
   return policy.canEdit(this);
 };
 
-Dashboard.prototype.getParametersDefs = function getParametersDefs() {
+function applyGlobalParamSources(param, { savedValues, urlSearch } = {}) {
+  if (savedValues && Object.prototype.hasOwnProperty.call(savedValues, param.name)) {
+    param.setValue(savedValues[param.name]);
+  }
+  if (urlSearch) {
+    param.fromUrlParams(urlSearch);
+  }
+}
+
+export function collectGlobalParameters(dashboard, { savedValues, urlSearch } = {}) {
+  if (!dashboard || !Array.isArray(dashboard.widgets)) {
+    return [];
+  }
   const globalParams = {};
-  const queryParams = location.search;
-  _.each(this.widgets, (widget) => {
+  const shouldApplyDefaults = savedValues === undefined && urlSearch === undefined;
+  const effectiveUrlSearch = urlSearch !== undefined ? urlSearch : location.search;
+  const effectiveSavedValues =
+    savedValues !== undefined
+      ? savedValues
+      : Object.fromEntries(((dashboard.options && dashboard.options.parameters) || []).map((param) => [param.name, param.value]));
+
+  _.each(dashboard.widgets, (widget) => {
     if (widget.getQuery()) {
       const mappings = widget.getParameterMappings();
       widget
@@ -199,37 +217,38 @@ Dashboard.prototype.getParametersDefs = function getParametersDefs() {
         .forEach((param) => {
           const mapping = mappings[param.name];
           if (mapping.type === Widget.MappingType.DashboardLevel) {
-            // create global param
             if (!globalParams[mapping.mapTo]) {
               globalParams[mapping.mapTo] = cloneParameter(param);
               globalParams[mapping.mapTo].name = mapping.mapTo;
               globalParams[mapping.mapTo].title = mapping.title || param.title;
               globalParams[mapping.mapTo].locals = [];
             }
-
-            // add to locals list
             globalParams[mapping.mapTo].locals.push(param);
           }
         });
     }
   });
-  const mergedValues = {
-    ..._.mapValues(globalParams, (p) => p.value),
-    ...Object.fromEntries((this.options.parameters || []).map((param) => [param.name, param.value])),
-  };
+
   const resultingGlobalParams = _.values(
     _.each(globalParams, (param) => {
-      param.setValue(mergedValues[param.name]); // apply merged value
-      param.fromUrlParams(queryParams); // allow param-specific parsing logic
+      if (shouldApplyDefaults) {
+        param.setValue(effectiveSavedValues[param.name]);
+        param.fromUrlParams(effectiveUrlSearch);
+      } else {
+        applyGlobalParamSources(param, { savedValues: effectiveSavedValues, urlSearch: effectiveUrlSearch });
+      }
     })
   );
 
-  // order dashboard params using paramOrder
   return _.sortBy(resultingGlobalParams, (param) =>
-    _.includes(this.options.globalParamOrder, param.name)
-      ? _.indexOf(this.options.globalParamOrder, param.name)
-      : _.size(this.options.globalParamOrder)
+    _.includes(dashboard.options && dashboard.options.globalParamOrder, param.name)
+      ? _.indexOf(dashboard.options && dashboard.options.globalParamOrder, param.name)
+      : _.size(dashboard.options && dashboard.options.globalParamOrder)
   );
+}
+
+Dashboard.prototype.getParametersDefs = function getParametersDefs(options) {
+  return collectGlobalParameters(this, options);
 };
 
 Dashboard.prototype.addWidget = function addWidget(textOrVisualization, options = {}) {

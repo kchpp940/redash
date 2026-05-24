@@ -1,5 +1,3 @@
-import { mergeOptions } from "@/visualizations/shared/mergeOptions";
-
 import Renderer from "./Renderer";
 import Editor from "./Editor";
 export interface SankeyDataType {
@@ -18,12 +16,9 @@ export interface SankeyDataType {
 export default {
   type: "SANKEY",
   name: "Sankey",
-  defaults: {},
-  getOptions: (options: {}) =>
-    mergeOptions({
-      defaults: {},
-      options,
-    }),
+  getOptions: (options: {}) => ({
+    ...options,
+  }),
   Renderer,
   Editor,
 

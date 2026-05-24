@@ -1,6 +1,5 @@
-import { isNil, first, keys, get } from "lodash";
+import { isNil, merge, first, keys, get } from "lodash";
 import { visualizationsSettings } from "@/visualizations/visualizationsSettings";
-import { mergeOptions } from "@/visualizations/shared/mergeOptions";
 import ColorPalette from "./ColorPalette";
 
 function getDefaultMap() {
@@ -38,34 +37,28 @@ const DEFAULT_OPTIONS = {
   },
 };
 
-export { DEFAULT_OPTIONS };
-
 export default function getOptions(options: any) {
-  return mergeOptions({
-    defaults: DEFAULT_OPTIONS,
-    options,
-    postMerge: (result, _context) => {
-      // Both renderer and editor always provide new `bounds` array, so no need to clone it here.
-      // Keeping original object also reduces amount of updates in components
-      result.bounds = get(options, "bounds");
+  const result = merge({}, DEFAULT_OPTIONS, options);
 
-      // @ts-expect-error ts-migrate(7053) FIXME: Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
-      if (isNil(visualizationsSettings.choroplethAvailableMaps[result.mapType])) {
-        result.mapType = getDefaultMap();
-      }
+  // Both renderer and editor always provide new `bounds` array, so no need to clone it here.
+  // Keeping original object also reduces amount of updates in components
+  result.bounds = get(options, "bounds");
 
-      // backward compatibility
-      if (!isNil(result.countryCodeColumn)) {
-        result.keyColumn = result.countryCodeColumn;
-      }
-      delete result.countryCodeColumn;
+  // @ts-expect-error ts-migrate(7053) FIXME: Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
+  if (isNil(visualizationsSettings.choroplethAvailableMaps[result.mapType])) {
+    result.mapType = getDefaultMap();
+  }
 
-      if (!isNil(result.countryCodeType)) {
-        result.targetField = result.countryCodeType;
-      }
-      delete result.countryCodeType;
+  // backward compatibility
+  if (!isNil(result.countryCodeColumn)) {
+    result.keyColumn = result.countryCodeColumn;
+  }
+  delete result.countryCodeColumn;
 
-      return result;
-    },
-  });
+  if (!isNil(result.countryCodeType)) {
+    result.targetField = result.countryCodeType;
+  }
+  delete result.countryCodeType;
+
+  return result;
 }

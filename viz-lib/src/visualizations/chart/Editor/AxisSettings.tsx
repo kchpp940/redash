@@ -1,9 +1,8 @@
-import { isString, isObject, isFinite, isNumber } from "lodash";
+import { isString, isObject, isFinite, isNumber, merge } from "lodash";
 import React from "react";
 import { useDebouncedCallback } from "use-debounce";
 import * as Grid from "antd/lib/grid";
 import { Section, Select, Input, InputNumber, ContextHelp } from "@/components/visualizations/editor";
-import { deepMerge } from "@/visualizations/shared/mergeOptions";
 
 function toNumber(value: any) {
   value = isNumber(value) ? value : parseFloat(value);
@@ -37,7 +36,7 @@ type Props = OwnProps & typeof axisSettingsDefaultProps;
 
 export default function AxisSettings({ id, options, features, onChange }: Props) {
   function optionsChanged(newOptions: any) {
-    onChange(deepMerge({}, options, newOptions));
+    onChange(merge({}, options, newOptions));
   }
 
   const [handleNameChange] = useDebouncedCallback(text => {

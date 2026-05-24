@@ -1,5 +1,5 @@
+import { merge } from "lodash";
 import { visualizationsSettings } from "@/visualizations/visualizationsSettings";
-import { mergeOptions } from "@/visualizations/shared/mergeOptions";
 
 const DEFAULT_OPTIONS = {
   globalSeriesType: "column",
@@ -20,36 +20,35 @@ const DEFAULT_OPTIONS = {
   color_scheme: "Redash",
   lineShape: "linear",
 
-  showDataLabels: false,
+  // showDataLabels: false, // depends on chart type
   numberFormat: "0,0[.]00000",
   percentFormat: "0[.]00%",
-  dateTimeFormat: "",
-  textFormat: "",
+  // dateTimeFormat: 'DD/MM/YYYY HH:mm', // will be set from visualizationsSettings
+  textFormat: "", // default: combination of {{ @@yPercent }} ({{ @@y }} ± {{ @@yError }})
 
   enableLink: false,
   linkOpenNewTab: true,
-  linkFormat: "",
+  linkFormat: "", // template like a textFormat
 
   missingValuesAsZero: true,
 };
 
-export { DEFAULT_OPTIONS };
-
 export default function getOptions(options: any) {
-  return mergeOptions({
-    defaults: DEFAULT_OPTIONS,
-    options,
-    dynamicDefaults: (rawOptions) => ({
-      showDataLabels: rawOptions.globalSeriesType === "pie",
+  const result = merge(
+    {},
+    DEFAULT_OPTIONS,
+    {
+      showDataLabels: options.globalSeriesType === "pie",
       dateTimeFormat: visualizationsSettings.dateTimeFormat,
-    }),
-    postMerge: (result) => {
-      // Backward compatibility
-      if (["normal", "percent"].indexOf(result.series.stacking) >= 0) {
-        result.series.percentValues = result.series.stacking === "percent";
-        result.series.stacking = "stack";
-      }
-      return result;
     },
-  });
+    options
+  );
+
+  // Backward compatibility
+  if (["normal", "percent"].indexOf(result.series.stacking) >= 0) {
+    result.series.percentValues = result.series.stacking === "percent";
+    result.series.stacking = "stack";
+  }
+
+  return result;
 }
