@@ -1,4 +1,5 @@
 import json
+import os
 
 import click
 from flask import current_app
@@ -55,6 +56,42 @@ def version():
 def status():
     with Connection(rq_redis_connection):
         print(json.dumps(get_status(), indent=2))
+
+
+@manager.command()
+@click.option(
+    "--skip-connectivity/--no-skip-connectivity",
+    default=False,
+    help="Skip Redis/PostgreSQL live socket checks.",
+)
+@click.option(
+    "--skip-frontend/--no-skip-frontend",
+    default=False,
+    help="Skip frontend asset-manifest / version.json checks.",
+)
+@click.option(
+    "--skip-docker/--no-skip-docker",
+    default=False,
+    help="Skip the compose.yaml sanity check.",
+)
+def preflight(skip_connectivity, skip_frontend, skip_docker):
+    """Run the unified startup preflight without starting the server."""
+    from redash.settings.preflight import log_preflight_results, run_preflight
+
+    results = run_preflight(
+        check_connectivity=not skip_connectivity,
+        check_frontend=not skip_frontend,
+        check_docker=not skip_docker,
+        strict=False,
+    )
+    log_preflight_results(results)
+
+    failed = [r for r in results if not r.ok]
+    if failed:
+        raise click.ClickException(
+            "{} preflight check(s) failed. See output above for details.".format(len(failed))
+        )
+    click.echo("All preflight checks passed.")
 
 
 @manager.command()

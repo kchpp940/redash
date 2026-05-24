@@ -1,0 +1,63 @@
+#!/usr/bin/env python
+"""Lightweight entrypoint that runs the Redash preflight without importing
+the heavy ``redash`` package.
+
+The module lives at ``redash/settings/preflight.py`` and is loaded through
+``importlib`` to avoid pulling in Flask/RQ/... via ``redash/__init__.py``.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import sys
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load_preflight_module():
+    repo_root = os.path.dirname(HERE)
+    local = os.path.join(repo_root, "redash", "settings", "preflight.py")
+    container = "/app/redash/settings/preflight.py"
+    for candidate in (local, container):
+        if os.path.isfile(candidate):
+            break
+    else:
+        raise RuntimeError(
+            "Cannot locate redash/settings/preflight.py (tried {} and {})".format(local, container)
+        )
+    spec = importlib.util.spec_from_file_location("redash_preflight", candidate)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Cannot load {}".format(candidate))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["redash_preflight"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def main():
+    preflight = _load_preflight_module()
+
+    skip_connectivity = "--skip-connectivity" in sys.argv
+    skip_frontend = "--skip-frontend" in sys.argv
+    skip_docker = "--skip-docker" in sys.argv
+
+    try:
+        results = preflight.run_preflight(
+            check_connectivity=not skip_connectivity,
+            check_frontend=not skip_frontend,
+            check_docker=not skip_docker,
+            strict=True,
+        )
+    except preflight.PreflightError as exc:
+        preflight.log_preflight_results(exc.results)
+        print(str(exc), file=sys.stderr)
+        sys.exit(1)
+
+    preflight.log_preflight_results(results)
+    print("Redash preflight: all checks passed.")
+
+
+if __name__ == "__main__":
+    main()
