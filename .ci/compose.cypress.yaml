@@ -17,42 +17,25 @@ services:
     <<: *redash-service
     command: server
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+      - postgres
+      - redis
     ports:
       - "5000:5000"
     environment:
       <<: *redash-environment
       PYTHONUNBUFFERED: 0
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "python",
-          "/app/bin/preflight",
-          "--skip-frontend",
-          "--skip-docker",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 20s
   scheduler:
     <<: *redash-service
     command: scheduler
     depends_on:
-      server:
-        condition: service_healthy
+      - server
     environment:
       <<: *redash-environment
   worker:
     <<: *redash-service
     command: worker
     depends_on:
-      server:
-        condition: service_healthy
+      - server
     environment:
       <<: *redash-environment
       PYTHONUNBUFFERED: 0
@@ -62,12 +45,9 @@ services:
       context: ../
       dockerfile: .ci/Dockerfile.cypress
     depends_on:
-      server:
-        condition: service_healthy
-      worker:
-        condition: service_started
-      scheduler:
-        condition: service_started
+      - server
+      - worker
+      - scheduler
     environment:
       CYPRESS_baseUrl: "http://server:5000"
       CYPRESS_coverage: ${CODE_COVERAGE}
@@ -85,19 +65,9 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
   postgres:
     image: postgres:18-alpine
     command: "postgres -c fsync=off -c full_page_writes=off -c synchronous_commit=OFF"
     restart: unless-stopped
     environment:
       POSTGRES_HOST_AUTH_METHOD: "trust"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5

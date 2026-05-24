@@ -1,32 +1,14 @@
 #!/bin/bash
 set -e
 
-# Unified preflight: validate env, backend services, and frontend build
-# *before* gunicorn, the scheduler or a worker starts. The Python code
-# surfaces a single clear error listing every problem, instead of letting
-# issues bubble up later during request handling.
-preflight() {
-  echo "Running Redash startup preflight..."
-  # Mounted at /app inside the container, fall back to ./bin/preflight
-  # for developers running the script directly from the source tree.
-  if [ -x /app/bin/preflight ]; then
-    /app/bin/preflight
-  else
-    ./bin/preflight
-  fi
-  echo "Preflight passed."
-}
-
 scheduler() {
   echo "Starting RQ scheduler..."
-  preflight
 
   exec /app/manage.py rq scheduler
 }
 
 dev_scheduler() {
   echo "Starting dev RQ scheduler..."
-  preflight
 
   exec watchmedo auto-restart --directory=./redash/ --pattern=*.py --recursive -- ./manage.py rq scheduler
 }
@@ -36,7 +18,6 @@ worker() {
 
   export WORKERS_COUNT=${WORKERS_COUNT:-2}
   export QUEUES=${QUEUES:-}
-  preflight
 
   exec supervisord -c worker.conf
 }
@@ -66,7 +47,6 @@ server() {
   MAX_REQUESTS_JITTER=${MAX_REQUESTS_JITTER:-100}
   TIMEOUT=${REDASH_GUNICORN_TIMEOUT:-60}
   BIND_ADDRESS=${REDASH_GUNICORN_BIND:-[::]:5000}
-  preflight
   exec /usr/local/bin/gunicorn -b "$BIND_ADDRESS" --name redash -w${REDASH_WEB_WORKERS:-4} redash.wsgi:app --max-requests $MAX_REQUESTS --max-requests-jitter $MAX_REQUESTS_JITTER --timeout $TIMEOUT --limit-request-line ${REDASH_GUNICORN_LIMIT_REQUEST_LINE:-0}
 }
 
@@ -136,13 +116,11 @@ case "$1" in
     ;;
   dev_server)
     export FLASK_DEBUG=1
-    preflight
     exec /app/manage.py runserver --debugger --reload -h 0.0.0.0
     ;;
   debug)
     export FLASK_DEBUG=1
     export REMOTE_DEBUG=1
-    preflight
     exec /app/manage.py runserver --debugger --no-reload -h 0.0.0.0
     ;;
   shell)

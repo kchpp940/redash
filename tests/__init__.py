@@ -17,11 +17,6 @@ os.environ["REDASH_MULTI_ORG"] = "true"
 os.environ["REDASH_RATELIMIT_ENABLED"] = "true"
 
 os.environ["REDASH_ENFORCE_CSRF"] = "false"
-os.environ["REDASH_COOKIE_SECRET"] = os.environ.get("REDASH_COOKIE_SECRET", "test-secret-for-unittests")
-
-# Let tests skip the full connectivity preflight (Redis/Postgres sockets) so
-# failures surface from the assertions themselves, not from a missing backend.
-os.environ.setdefault("REDASH_SKIP_PREFLIGHT", "1")
 
 from redash import limiter, redis_connection  # noqa: E402
 from redash.app import create_app  # noqa: E402

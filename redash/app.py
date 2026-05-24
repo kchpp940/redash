@@ -1,5 +1,3 @@
-import os
-
 from flask import Flask
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -24,31 +22,6 @@ class Redash(Flask):
         self.config.from_object("redash.settings")
 
 
-def _run_startup_preflight(app):
-    """Run the unified preflight suite unless the caller explicitly opts out.
-
-    The preflight is a fail-fast check that surfaces configuration issues
-    before any HTTP request is served. It can be disabled via the
-    REDASH_SKIP_PREFLIGHT environment variable for test / CI environments
-    that don't have the backing services available.
-    """
-    if os.environ.get("REDASH_SKIP_PREFLIGHT"):
-        return
-    try:
-        from redash.settings.preflight import log_preflight_results, run_preflight
-
-        results = run_preflight(
-            check_connectivity=True,
-            check_frontend=True,
-            check_docker=True,
-            strict=True,
-        )
-        log_preflight_results(results)
-    except Exception:
-        app.logger.exception("Redash startup preflight aborted application launch")
-        raise
-
-
 def create_app():
     from . import (
         authentication,
@@ -67,10 +40,6 @@ def create_app():
 
     sentry.init()
     app = Redash()
-
-    # Fail fast on missing / inconsistent configuration before any handlers
-    # or background tasks are registered.
-    _run_startup_preflight(app)
 
     # Check and update the cached version for use by the client
     reset_new_version_status()
